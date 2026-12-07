@@ -10,6 +10,7 @@ import { getReadinessGates } from "./readinessGates";
 import { mergeMonthlyHlaRows } from "./monthlyHla";
 import { hasFreshRoomReading, liveRedReadings } from "./liveRedReadings";
 import { homeComfortSuggestion } from "./comfortSuggestions";
+import { enableHomePush, disableHomePush } from "./webPush";
 import { dailyGasFromIntervals, detectHeatingEvents, detectHeatingOnset, selectRecentGasDays } from "./heatingEvents";
 import { estimateHeatingOnlyHtc } from "./heatingHtc";
 import { recentProbableHeatingRun, shouldAskAboutHeating } from "./heatingPrompt";
@@ -13933,7 +13934,7 @@ const BuildingDashboard = () => {
   const [heatingPromptOpen, setHeatingPromptOpen] = useState(false);
   const [heatingPromptStatus, setHeatingPromptStatus] = useState("");
   const [heatingAnswerBusy, setHeatingAnswerBusy] = useState(false);
-  const [comfortNoticesEnabled, setComfortNoticesEnabled] = useState(() => window.localStorage.getItem("wbp-comfort-notices") === "yes");
+  const [comfortNoticesEnabled, setComfortNoticesEnabled] = useState(false);
   const [comfortNoticeStatus, setComfortNoticeStatus] = useState("");
   const [dismissedComfort, setDismissedComfort] = useState(() => {
     try { return JSON.parse(window.localStorage.getItem("wbp-comfort-dismissed") || "null"); } catch { return null; }
@@ -14012,25 +14013,6 @@ const BuildingDashboard = () => {
     return () => { cancelled = true; };
   }, [accessRole, heatingRun]);
 
-  useEffect(() => {
-    const run = heatingPrompt?.event;
-    if (!run || !comfortNoticesEnabled || window.Notification?.permission !== "granted") return undefined;
-    const key = `wbp-heating-notified:${heatingPrompt.buildingRecordId}`;
-    let lastNotice;
-    try { lastNotice = JSON.parse(window.localStorage.getItem(key) || "null"); } catch { lastNotice = null; }
-    if (lastNotice && Date.now() - lastNotice.at < 24 * 60 * 60 * 1000) return undefined;
-    let cancelled = false;
-    navigator.serviceWorker.ready.then((registration) => {
-      if (cancelled) return;
-      return registration.showNotification("Was the heating on?", {
-        body: "Gas use has risen. Tell WBP if this is one-off, intermittent or regular heating.",
-        icon: "/wbp-rounded-192.png", tag: `wbp-heating-${heatingPrompt.buildingRecordId}`,
-        data: { type: "heating" },
-      }).then(() => window.localStorage.setItem(key, JSON.stringify({ eventStart: run.start, at: Date.now() })));
-    }).catch(() => {});
-    return () => { cancelled = true; };
-  }, [heatingPrompt, comfortNoticesEnabled]);
-
   const answerHeatingPrompt = async (answer) => {
     const run = heatingPrompt?.event;
     const buildingRecordId = heatingPrompt?.buildingRecordId;
@@ -14069,56 +14051,33 @@ const BuildingDashboard = () => {
 
   const toggleComfortNotices = async () => {
     if (comfortNoticesEnabled) {
-      window.localStorage.removeItem("wbp-comfort-notices");
-      setComfortNoticesEnabled(false);
-      setComfortNoticeStatus("");
-      return;
-    }
-    if (!("Notification" in window) || !("serviceWorker" in navigator)) {
-      setComfortNoticeStatus("Phone notifications are not available in this browser. Suggestions will still appear here.");
+      try {
+        await disableHomePush(supabase);
+        window.localStorage.removeItem("wbp-push-enabled");
+        setComfortNoticesEnabled(false);
+        setComfortNoticeStatus("Background notifications turned off on this device.");
+      } catch (error) { setComfortNoticeStatus(error.message); }
       return;
     }
     try {
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted") {
-        setComfortNoticeStatus("Notification permission was not granted. Suggestions will still appear here.");
-        return;
-      }
-      await navigator.serviceWorker.register("/comfort-sw.js");
-      window.localStorage.setItem("wbp-comfort-notices", "yes");
+      await enableHomePush(supabase, readSavedHomePassport()?.databaseId);
+      window.localStorage.setItem("wbp-push-enabled", "yes");
       setComfortNoticesEnabled(true);
-      setComfortNoticeStatus("Phone suggestions enabled while WBP is running.");
-    } catch {
-      setComfortNoticeStatus("Could not enable phone notifications on this device.");
+      setComfortNoticeStatus("Background notifications enabled on this device.");
+    } catch (error) {
+      setComfortNoticeStatus(error.message || "Could not enable background notifications.");
     }
   };
 
   useEffect(() => {
-    if (accessRole !== "homeowner" || !comfortSuggestion) {
-      window.localStorage.removeItem("wbp-comfort-pending");
-      return undefined;
-    }
-    const now = Date.now();
-    let pending;
-    try { pending = JSON.parse(window.localStorage.getItem("wbp-comfort-pending") || "null"); } catch { pending = null; }
-    if (pending?.key !== comfortSuggestion.key || now - pending.since > 24 * 60 * 60 * 1000) {
-      window.localStorage.setItem("wbp-comfort-pending", JSON.stringify({ key: comfortSuggestion.key, since: now }));
-      return undefined;
-    }
-    if (!comfortNoticesEnabled || now - pending.since < 20 * 60 * 1000 || window.Notification?.permission !== "granted") return undefined;
-    let last;
-    try { last = JSON.parse(window.localStorage.getItem("wbp-comfort-last-notice") || "null"); } catch { last = null; }
-    if (last?.key === comfortSuggestion.key && now - last.at < 12 * 60 * 60 * 1000) return undefined;
-    let cancelled = false;
-    navigator.serviceWorker.ready.then((registration) => {
-      if (cancelled) return;
-      return registration.showNotification(comfortSuggestion.title, {
-        body: comfortSuggestion.message, icon: "/wbp-rounded-192.png", tag: `wbp-${comfortSuggestion.key}`,
-        data: { key: comfortSuggestion.key },
-      }).then(() => window.localStorage.setItem("wbp-comfort-last-notice", JSON.stringify({ key: comfortSuggestion.key, at: Date.now() })));
-    }).catch(() => {});
-    return () => { cancelled = true; };
-  }, [accessRole, comfortSuggestion, comfortNoticesEnabled]);
+    if (accessRole !== "homeowner" || !window.localStorage.getItem("wbp-push-enabled") || !navigator.serviceWorker) return undefined;
+    let active = true;
+    navigator.serviceWorker.getRegistration("/comfort-sw.js").then(async (registration) => {
+      const subscription = await registration?.pushManager?.getSubscription();
+      if (active) setComfortNoticesEnabled(Boolean(subscription) && Notification.permission === "granted");
+    }).catch(() => { if (active) setComfortNoticesEnabled(false); });
+    return () => { active = false; };
+  }, [accessRole]);
 
   useEffect(() => {
     if (new URLSearchParams(location.search).has("comfort")) setComfortPanelOpen(true);
@@ -14162,12 +14121,14 @@ const BuildingDashboard = () => {
   }, [accessRole]);
 
   const logOut = async () => {
+    try { await disableHomePush(supabase); } catch (error) {
+      setComfortNoticeStatus("Could not remove phone notifications. Try again before logging out.");
+      return;
+    }
     await supabase.auth.signOut();
     window.localStorage.removeItem("wbp-user-role");
     window.localStorage.removeItem("wbp-user-email");
-    window.localStorage.removeItem("wbp-comfort-notices");
-    window.localStorage.removeItem("wbp-comfort-pending");
-    window.localStorage.removeItem("wbp-comfort-last-notice");
+    window.localStorage.removeItem("wbp-push-enabled");
     window.localStorage.removeItem("wbp-comfort-dismissed");
     navigate("/login");
   };
@@ -14287,7 +14248,7 @@ const BuildingDashboard = () => {
                   <span className="mt-1 block text-xs text-emerald-800">Confirmed proceeds £0.00</span>
                   <span className="mt-1 block text-xs text-emerald-800">Exchange</span>
                 </button> : null}
-                {accessRole === "homeowner" ? <label className="flex items-start gap-2 border-b border-gray-200 px-2 py-3 text-xs text-gray-800"><input type="checkbox" className="mt-0.5" checked={comfortNoticesEnabled} onChange={toggleComfortNotices} /><span>Phone suggestions<span className="mt-1 block text-gray-600">Comfort and possible heating, while WBP is running.</span></span></label> : null}
+                {accessRole === "homeowner" ? <label className="flex items-start gap-2 border-b border-gray-200 px-2 py-3 text-xs text-gray-800"><input type="checkbox" className="mt-0.5" checked={comfortNoticesEnabled} onChange={toggleComfortNotices} /><span>Phone suggestions<span className="mt-1 block text-gray-600">Comfort and possible heating, including when WBP is closed.</span></span></label> : null}
                 {comfortNoticeStatus ? <p role="status" className="px-2 py-1 text-xs text-gray-700">{comfortNoticeStatus}</p> : null}
                 <button type="button" onClick={logOut} className="w-full px-2 py-2 text-left font-semibold text-gray-900 hover:bg-gray-100">Log out</button>
               </div> : null}

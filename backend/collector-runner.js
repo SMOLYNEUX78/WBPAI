@@ -23,6 +23,7 @@ const allProcesses = [
   { name: "milesight", script: "milesight-handler.js" },
   { name: "dyson", script: "dyson-handler.js" },
   { name: "thingsboard", script: "thingsboard-handler.js" },
+  { name: "push-notifications", script: "push-notification-worker.js" },
 ];
 const unknownProcessNames = enabledProcessNames.filter((name) =>
   !allProcesses.some((processConfig) => processConfig.name === name)
