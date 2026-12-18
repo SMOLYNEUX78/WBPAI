@@ -1215,6 +1215,20 @@ export const selectSeasonTrendRecord = (archive, seasonName, activeSeason) => {
     .sort((a, b) => (b.startDate || "").localeCompare(a.startDate || ""))[0] || null;
 };
 
+export const mergeSeasonalEnergyDays = (dailyRows, energyRows, today) => {
+  const days = new Map((dailyRows || []).map((row) => [row.date, row]));
+  (energyRows || []).filter((row) => row.saving_date < today &&
+    (Number(row.baseline_electricity_kwh) > 0 || Number(row.baseline_gas_kwh) > 0))
+    .forEach((row) => {
+      days.set(row.saving_date, {
+        ...days.get(row.saving_date), date: row.saving_date,
+        electricity: Number(row.baseline_electricity_kwh),
+        gas: Number(row.baseline_gas_kwh), energySource: "CarbonSavingsDaily",
+      });
+    });
+  return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
+};
+
 const HOME_BUILDING = {
   id: "home",
   name: "Home",
@@ -1868,7 +1882,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
     activeSeasonInfo.name
   );
   const [trendPeriod, setTrendPeriod] = useState("week");
-  const loadedDatedEnergyRef = useRef(new Set());
+  const [seasonalEnergyDays, setSeasonalEnergyDays] = useState({});
   const loadedDatedHealthRef = useRef(new Set());
   const [datedTrendError, setDatedTrendError] = useState("");
   const [selectedTrendMetricKeys, setSelectedTrendMetricKeys] = useState([]);
@@ -6680,7 +6694,11 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
     (selectedTrendSeason === "Spring" ? springTrendSeason : null);
   const dateTrendSeason = selectedSeasonRecord ||
     (selectedTrendSeason === activeSeasonInfo.name ? activeSeasonInfo : null);
-  const datedTrendRows = selectedSeasonRecord?.dailyData || [];
+  const datedTrendRows = mergeSeasonalEnergyDays(
+    selectedSeasonRecord?.dailyData,
+    seasonalEnergyDays[`${dataSourceBuildingId}:${dateTrendSeason?.key}`],
+    new Date().toISOString().slice(0, 10)
+  );
   const archivedSeasonTrendData = Array.isArray(selectedSeasonRecord?.data)
     ? (selectedTrendSeason === activeSeasonInfo.name
       ? preserveTrendEnergy(selectedSeasonRecord.data, weeklyTrendData)
@@ -6741,40 +6759,32 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
     const season = dateTrendSeason;
     if (!season?.startDate || !season?.endDate) return;
     const key = `${dataSourceBuildingId}:${season.key}`;
-    if (loadedDatedEnergyRef.current.has(key)) return;
-    loadedDatedEnergyRef.current.add(key);
     let cancelled = false;
-    supabase.from("CarbonSavingsDaily")
-      .select("saving_date,baseline_electricity_kwh,baseline_gas_kwh")
-      .eq("building_id", dataSourceBuildingId)
-      .eq("scenario", CARBON_SAVINGS_SCENARIO)
-      .gte("saving_date", season.startDate)
-      .lte("saving_date", season.endDate)
-      .order("saving_date", { ascending: true }).limit(120)
-      .then(({ data, error }) => {
-        if (cancelled || error || !data?.length) return;
-        setSeasonalTrendArchive((current) => {
-          const existing = current.seasons?.[season.key] || season;
-          const days = new Map((existing.dailyData || []).map((row) => [row.date, row]));
-          data.filter((row) => row.saving_date < new Date().toISOString().slice(0, 10) &&
-              (Number(row.baseline_electricity_kwh) > 0 || Number(row.baseline_gas_kwh) > 0))
-            .forEach((row) => {
-              const previous = days.get(row.saving_date) || { date: row.saving_date };
-              days.set(row.saving_date, { ...previous,
-                electricity: Number(row.baseline_electricity_kwh),
-                gas: Number(row.baseline_gas_kwh), energySource: "CarbonSavingsDaily" });
-            });
-          const next = { seasons: { ...current.seasons, [season.key]: {
-            ...existing, dailyData: [...days.values()].sort((a, b) => a.date.localeCompare(b.date)),
-          } } };
-          localStorage.setItem(`${dataSourceBuildingId}:seasonalTrendArchive:v1`, JSON.stringify(next));
-          return next;
-        });
-      });
+    const loadEnergy = async () => {
+      for (let attempt = 0; attempt < 3 && !cancelled; attempt += 1) {
+        const { data, error } = await supabase.from("CarbonSavingsDaily")
+          .select("saving_date,baseline_electricity_kwh,baseline_gas_kwh")
+          .eq("building_id", dataSourceBuildingId)
+          .eq("scenario", CARBON_SAVINGS_SCENARIO)
+          .gte("saving_date", season.startDate)
+          .lte("saving_date", season.endDate)
+          .order("saving_date", { ascending: true }).limit(120);
+        if (cancelled) return;
+        if (!error) {
+          setSeasonalEnergyDays((current) => ({ ...current, [key]: data || [] }));
+          return;
+        }
+        if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
+        else {
+          console.warn("Seasonal energy history unavailable:", error.message);
+        }
+      }
+    };
+    loadEnergy();
     return () => { cancelled = true; };
-    // The request is keyed by season; archive refreshes must not cancel it.
+    // The request is keyed by season, not by the chart period.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trendPeriod, selectedTrendSeason, isActive, dataSourceBuildingId, dateTrendSeason?.key]);
+  }, [selectedTrendSeason, isActive, dataSourceBuildingId, dateTrendSeason?.key, occupyDetail]);
   const chartTrendData = trendPeriod === "week" ? selectedSeasonTrendData
     : trendPeriod === "day" ? aggregateTypicalDay(selectedSeasonTrendData)
     : aggregateCalendarTrend(datedTrendRows, "seasonal-weekly",

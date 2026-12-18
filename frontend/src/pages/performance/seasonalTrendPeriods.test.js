@@ -1,4 +1,4 @@
-import { aggregateCalendarTrend, averageCalendarMetric, comfortTemperatureDomain, aggregateTypicalDay, energyUsagePosition, fillHistoricalHealthTrend, selectSeasonTrendRecord } from "./BuildingDashboard";
+import { aggregateCalendarTrend, averageCalendarMetric, comfortTemperatureDomain, aggregateTypicalDay, energyUsagePosition, fillHistoricalHealthTrend, mergeSeasonalEnergyDays, selectSeasonTrendRecord } from "./BuildingDashboard";
 
 test("winter chart selects the current winter when an older winter is archived", () => {
   const previous = { name: "Winter", key: "Winter-2026", startDate: "2025-12-01", dailyData: [] };
@@ -8,6 +8,16 @@ test("winter chart selects the current winter when an older winter is archived",
   expect(selectSeasonTrendRecord(archive, "Winter", current)).toBe(current);
   expect(selectSeasonTrendRecord(archive, "Winter", { name: "Spring", key: "Spring-2027" })).toBe(current);
   expect(selectSeasonTrendRecord({ seasons: { [previous.key]: previous } }, "Winter", current)).toBe(current);
+});
+
+test("December energy remains available when the health archive has no energy", () => {
+  const health = [{ date: "2026-12-17", internalTemp: 19 }];
+  const energy = [{ saving_date: "2026-12-17", baseline_electricity_kwh: 4.5, baseline_gas_kwh: 12.3 }];
+  const days = mergeSeasonalEnergyDays(health, energy, "2026-12-18");
+  expect(days).toEqual([{ date: "2026-12-17", internalTemp: 19,
+    electricity: 4.5, gas: 12.3, energySource: "CarbonSavingsDaily" }]);
+  expect(aggregateCalendarTrend(days, "seasonal-weekly", "2026-12-01", "2027-02-28")
+    .some((point) => Number.isFinite(point.gas))).toBe(true);
 });
 
 test("energy has the same band for equivalent hourly and daily values", () => {
