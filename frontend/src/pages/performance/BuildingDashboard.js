@@ -6785,7 +6785,15 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
     // The request is keyed by season, not by the chart period.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedTrendSeason, isActive, dataSourceBuildingId, dateTrendSeason?.key, occupyDetail]);
-  const chartTrendData = trendPeriod === "week" ? selectedSeasonTrendData
+  const energyCalendarTrend = trendMetricGroupKey === "energy" &&
+    datedTrendRows.some((row) => Number.isFinite(row.electricity) || Number.isFinite(row.gas));
+  const chartTrendData = energyCalendarTrend && trendPeriod === "day"
+    ? datedTrendRows.filter((row) => row.date < new Date().toISOString().slice(0, 10))
+      .map((row, slot) => ({ ...row, slot, label: row.date }))
+    : energyCalendarTrend && trendPeriod === "week"
+    ? aggregateCalendarTrend(datedTrendRows, "seasonal-weekly",
+      selectedSeasonRecord?.startDate, selectedSeasonRecord?.endDate)
+    : trendPeriod === "week" ? selectedSeasonTrendData
     : trendPeriod === "day" ? aggregateTypicalDay(selectedSeasonTrendData)
     : aggregateCalendarTrend(datedTrendRows, "seasonal-weekly",
       selectedSeasonRecord?.startDate, selectedSeasonRecord?.endDate);
@@ -7142,7 +7150,8 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
     }
 
     if (metric.energyStatus) {
-      return energyUsagePosition(value, energyReferenceHourly[metric.key], trendPeriod === "month");
+      return energyUsagePosition(value, energyReferenceHourly[metric.key],
+        trendPeriod === "month" || energyCalendarTrend);
     }
 
     const normalised = (value - range.min) / (range.max - range.min);
@@ -7212,7 +7221,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
   };
   const averageMetricValue = (data, metric) => {
     const meanValue = averageCalendarMetric(data, metric.key);
-    return trendPeriod !== "month" && Number.isFinite(meanValue) && Number.isFinite(metric.summaryMultiplier)
+    return trendPeriod !== "month" && !energyCalendarTrend && Number.isFinite(meanValue) && Number.isFinite(metric.summaryMultiplier)
       ? meanValue * metric.summaryMultiplier
       : meanValue;
   };
@@ -7240,7 +7249,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
         </span>
         <span className="flex-none font-semibold">
           {Number.isFinite(averageValue)
-            ? `${formatMeasurement(averageValue)} ${trendPeriod === "month" && metric.energyStatus ? "kWh/day" : metric.summaryUnit || metric.unit}`
+            ? `${formatMeasurement(averageValue)} ${energyCalendarTrend && metric.energyStatus ? "kWh/day" : trendPeriod === "month" && metric.energyStatus ? "kWh/day" : metric.summaryUnit || metric.unit}`
             : "No Data"}
         </span>
       </button>
@@ -7708,7 +7717,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
                       />
                     );
                   })}
-                  {trendPeriod === "week" ? chartTrendData
+                  {trendPeriod === "week" && !energyCalendarTrend ? chartTrendData
                     .filter((point) => point.hour === 0)
                     .map((point) => {
                       const x =
@@ -7727,7 +7736,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
                         />
                       );
                     }) : null}
-                  {trendPeriod !== "month" ? chartTrendData
+                  {trendPeriod !== "month" && !energyCalendarTrend ? chartTrendData
                     .filter((point) => point.hour % 6 === 0)
                     .map((point) => {
                       const x =
@@ -7746,7 +7755,17 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
                         />
                       );
                     }) : null}
-                  {trendPeriod === "week" ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(
+                  {energyCalendarTrend ? chartTrendData
+                    .filter((_, index) => index % Math.max(1, Math.ceil(chartTrendData.length / 8)) === 0)
+                    .map((point) => {
+                      const x = chartPadding.left + (chartTrendData.length > 1
+                        ? point.slot / (chartTrendData.length - 1) * plotWidth : plotWidth / 2);
+                      return <text key={`energy-date-${point.date}`} x={x} y={chartHeight - 16}
+                        textAnchor="middle" fontSize="10" fill="#4b5563">
+                        {new Date(`${point.date}T00:00:00.000Z`).toLocaleDateString("en-GB",
+                          { day: "numeric", month: "short", timeZone: "UTC" })}
+                      </text>;
+                    }) : trendPeriod === "week" ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(
                     (dayLabel, dayIndex) => {
                       const midpointSlot = dayIndex * 24 + 11.5;
                       const x =
@@ -7787,7 +7806,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
                         .toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" })}
                     </text>;
                   })}
-                  {trendPeriod !== "month" ? chartTrendData
+                  {trendPeriod !== "month" && !energyCalendarTrend ? chartTrendData
                     .filter((point) => (trendPeriod === "day" || point.dayIndex === 0) && point.hour % 6 === 0)
                     .map((point) => {
                     const x =
@@ -7948,7 +7967,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
                               {metric.key === "warmthBuffer" && selectedTrendSeason === "Summer"
                                 ? "Indoor–outdoor" : metric.label}:{" "}
                               {Number.isFinite(value)
-                                ? `${formatMeasurement(value)} ${trendPeriod === "month" && metric.energyStatus ? "kWh/day" : metric.unit}${trendPeriod === "month" && hoveredTrendPoint.metricDayCounts?.[metric.key] ? ` · ${hoveredTrendPoint.metricDayCounts[metric.key]} day(s)` : ""}`
+                                ? `${formatMeasurement(value)} ${(trendPeriod === "month" || energyCalendarTrend) && metric.energyStatus ? "kWh/day" : metric.unit}${trendPeriod === "month" && hoveredTrendPoint.metricDayCounts?.[metric.key] ? ` · ${hoveredTrendPoint.metricDayCounts[metric.key]} day(s)` : ""}`
                                 : "No Data"}
                             </text>
                           </g>
