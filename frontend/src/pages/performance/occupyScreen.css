@@ -526,10 +526,12 @@
 .wbp-dashboard--baseline > .overflow-hidden > .flex { min-height: 100%; }
 .wbp-dashboard--baseline > .overflow-hidden > .flex > [aria-hidden="false"] { display: flex; flex-direction: column; }
 .wbp-dashboard--baseline .wbp-occupy-panel { flex: 1; min-height: 0; }
-.wbp-baseline-options { display: grid; width: 100%; max-width: 960px; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.wbp-baseline-options { display: grid; width: 100%; max-width: 960px; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .wbp-baseline-options h3 { grid-column: 1 / -1; }
 .wbp-baseline-options .wbp-baseline-option { min-height: 128px; margin-top: 0; padding: 18px; font-size: 18px; }
 .wbp-baseline-options .wbp-baseline-option > span { font-size: 18px; }
+.wbp-baseline-options .wbp-baseline-report-option { min-height: 128px; }
+.wbp-baseline-options .wbp-baseline-option-scores { font-size: 14px; text-align: right; }
 .wbp-baseline-options .wbp-baseline-sale-option { padding: 0; min-height: 128px; box-shadow: inset 4px 0 #047857; }
 .wbp-baseline-sale-house { width: 128px; height: 128px; flex: none; object-fit: cover; background: white; }
 .wbp-baseline-sale-flow { position: relative; display: flex; width: clamp(20px, 5%, 42px); height: 56px; flex: none; align-items: center; justify-content: space-around; }
@@ -574,9 +576,10 @@
 @media (min-width: 600px) and (max-width: 1100px) and (orientation: portrait) {
   .wbp-dashboard--baseline .wbp-linear-performance-track { margin-top: 10px; }
   .wbp-dashboard--baseline .wbp-performance-stage--linear { padding-bottom: 6px; }
-  .wbp-baseline-options { gap: 8px; margin-top: 0; padding-top: 6px; }
+  .wbp-baseline-options { gap: 8px; }
   .wbp-baseline-options h3 { margin-bottom: 0; font-size: 14px; }
   .wbp-baseline-options .wbp-baseline-option { min-height: 88px; padding: 12px; }
+  .wbp-baseline-options .wbp-baseline-report-option { min-height: 88px; }
   .wbp-baseline-options .wbp-baseline-option > span { font-size: 16px; }
   .wbp-baseline-options .wbp-baseline-sale-option { min-height: 88px; padding: 0; }
   .wbp-baseline-sale-house { width: 88px; height: 88px; }

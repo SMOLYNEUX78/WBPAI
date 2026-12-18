@@ -6738,7 +6738,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trendPeriod, selectedTrendSeason, isActive, dataSourceBuildingId, dateTrendSeason?.key]);
   useEffect(() => {
-    if (trendPeriod === "week" || !isActive) return;
+    if (!isActive) return;
     const season = dateTrendSeason;
     if (!season?.startDate || !season?.endDate) return;
     const key = `${dataSourceBuildingId}:${season.key}`;
@@ -6798,7 +6798,9 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
       seasonalTrendRecords.some((record) => record.name === seasonName)
   );
   const activeTrendMetrics = trendMetrics.filter((metric) =>
-    chartTrendData.some((day) => Number.isFinite(day[metric.key]))
+    chartTrendData.some((day) => Number.isFinite(day[metric.key])) ||
+    ((metric.key === "electricity" || metric.key === "gas") &&
+      datedTrendRows.some((day) => Number.isFinite(day[metric.key])))
   );
   const trendMetricGroups = [
     {
@@ -7594,6 +7596,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
                     onClick={() => {
                       if (seasonAvailable) {
                         setSelectedTrendSeason(season);
+                        if (season === "Winter") setTrendPeriod("month");
                         setHoveredTrendSlot(null);
                       }
                     }}
@@ -7962,7 +7965,12 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
                     <button
                       type="button"
                       key={group.key}
-                      onClick={() => selectTrendMetricGroup(group.key, group.metricKeys)}
+                      onClick={() => {
+                        if (group.key === "energy" && !chartTrendData.some((point) =>
+                          Number.isFinite(point.electricity) || Number.isFinite(point.gas)
+                        ) && datedTrendRows.length) setTrendPeriod("month");
+                        selectTrendMetricGroup(group.key, group.metricKeys);
+                      }}
                       className={`rounded border px-3 py-1.5 font-semibold transition ${
                         groupSelected
                           ? "border-blue-600 bg-blue-600 text-white"

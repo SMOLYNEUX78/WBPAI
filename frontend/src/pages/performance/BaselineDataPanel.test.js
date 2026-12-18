@@ -17,6 +17,8 @@ test("baseline report keeps the page concise and colour-codes the scores", () =>
     rooms: [{ key: "upstairs", label: "Upstairs", timestamp: "2026-10-17T12:00:00Z" }, { key: "downstairs", label: "Downstairs", timestamp: "2026-10-17T12:00:00Z" }],
     redReadings: [{ key: "upstairs:humidity", label: "Upstairs RH", value: 72, unit: "%" }],
   }} />);
+  fireEvent.click(screen.getByRole("button", { name: /Baseline report/ }));
+  expect(screen.getByRole("dialog", { name: "Baseline report" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Baseline report: issues found" })).toBeInTheDocument();
   expect(screen.getByText("Energy").parentElement).toHaveTextContent("74/100");
   expect(screen.getByText("Health").parentElement).toHaveTextContent("72/100");
@@ -42,6 +44,7 @@ test("baseline report keeps the page concise and colour-codes the scores", () =>
 
 test("the unified report takes the colour of the lower performance score", () => {
   render(<BaselineDataPanel DetailSurface={Surface} baseline={{ energyScore: 88, healthScore: 55, annualEui: 42.3 }} />);
+  fireEvent.click(screen.getByRole("button", { name: /Baseline report/ }));
   expect(screen.getByRole("heading", { name: "Baseline report: issues found" }).parentElement.parentElement).toHaveClass("bg-red-50", "border-red-400");
   expect(screen.getByText("Energy").parentElement).toHaveClass("bg-emerald-50");
 });
@@ -52,7 +55,7 @@ test("retrofit option opens the cost and funding planner without introductory co
     originalTeam: { architect: "Original Architects", builder: "Original Builders" },
     redReadings: [{ key: "upstairs:humidity", label: "Upstairs RH", value: 72, unit: "%" }],
   }} />);
-  expect(screen.getByRole("heading", { name: "Options" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /Baseline report/ })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: /Explore retrofit options/i }));
   expect(screen.getByRole("dialog", { name: "Explore Retrofit Options" })).toBeInTheDocument();
   expect(screen.queryByText("A sensible starting point")).not.toBeInTheDocument();
@@ -85,6 +88,7 @@ test("sale pie is illustrative and does not claim a buyer or earnings", () => {
 test("detailed report opens the view where its download is available", () => {
   const onOpenDetailedReport = jest.fn();
   render(<BaselineDataPanel DetailSurface={Surface} onOpenDetailedReport={onOpenDetailedReport} />);
+  fireEvent.click(screen.getByRole("button", { name: /Baseline report/ }));
   fireEvent.click(screen.getByRole("button", { name: "Detailed report" }));
   expect(onOpenDetailedReport).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole("button", { name: "Download baseline evidence" })).not.toBeInTheDocument();
@@ -225,6 +229,7 @@ test("historical health counts red daily averages only on observed days", () => 
 test("health concerns show red-day measurements opposite the label and counts below", () => {
   writeHistoricalHealthSnapshot("record-1", "home", [{ field: "downstairs_humidity", label: "Downstairs humidity", unit: "%", observedDays: 121, redDays: 29, redMin: 70, redMax: 78, observedAverage: 66 }]);
   render(<BaselineDataPanel DetailSurface={Surface} baseline={{ buildingId: "record-1", sourceBuildingId: "home", healthScore: 72 }} />);
+  fireEvent.click(screen.getByRole("button", { name: /Baseline report/ }));
   const label = screen.getByText("Downstairs humidity");
   expect(label).toHaveClass("bg-red-50", "border-red-700");
   expect(label.nextElementSibling).toHaveTextContent("70.0–78.0 %");
@@ -239,6 +244,7 @@ test("health summary shows historical red days rather than a live flag", async (
     { reading_date: "2026-10-02", internal_temp: 20, upstairs_humidity: 65, downstairs_humidity: 68 },
   ], error: null });
   render(<BaselineDataPanel DetailSurface={Surface} baseline={{ buildingId: "record-1", sourceBuildingId: "home", healthScore: 72, redReadings: [{ key: "upstairs:humidity", label: "Upstairs RH", value: 80, unit: "%" }] }} />);
+  fireEvent.click(screen.getByRole("button", { name: /Baseline report/ }));
   expect(await screen.findByText("Upstairs humidity")).toBeInTheDocument();
   expect(screen.getByText("Downstairs humidity")).toBeInTheDocument();
   expect(screen.getByText("Temperature")).toBeInTheDocument();
@@ -256,6 +262,7 @@ test("health summary omits upstairs humidity when it has no red days", async () 
     { reading_date: "2026-10-01", upstairs_humidity: 65, downstairs_humidity: 71 },
   ], error: null });
   render(<BaselineDataPanel DetailSurface={Surface} baseline={{ buildingId: "record-1", sourceBuildingId: "home", healthScore: 72 }} />);
+  fireEvent.click(screen.getByRole("button", { name: /Baseline report/ }));
   expect(await screen.findByText("Downstairs humidity")).toBeInTheDocument();
   expect(screen.queryByText("Upstairs humidity")).not.toBeInTheDocument();
   rpc.mockRestore();
@@ -276,6 +283,7 @@ test("baseline shows every historical red metric plus performance and recent con
       { key: "downstairs:pm25", label: "Downstairs PM2.5", value: 40, unit: "µg/m³" },
     ],
   }} />);
+  fireEvent.click(screen.getByRole("button", { name: /Baseline report/ }));
   expect(await screen.findByText("Upstairs PM2.5")).toBeInTheDocument();
   expect(screen.getByText("Downstairs PM2.5")).toBeInTheDocument();
   expect(screen.getByText("Upstairs VOCs")).toBeInTheDocument();

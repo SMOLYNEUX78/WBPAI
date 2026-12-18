@@ -144,12 +144,30 @@ export default function BaselineDataPanel({ DetailSurface, onOpenDetailedReport,
     }
   };
 
-  return <section className="wbp-baseline-report -mx-4 border-t border-gray-300 bg-white px-4 py-4 text-gray-900 sm:px-8" aria-label="Baseline report: issues found">
-    <div className={`wbp-baseline-summary border p-4 sm:p-5 ${reportTone}`} role="region" aria-label="Baseline findings" tabIndex={0}>
+  return <section className="wbp-baseline-report -mx-4 border-t border-gray-300 bg-white px-4 py-4 text-gray-900 sm:px-8" aria-label="Baseline actions">
+    <div className="wbp-baseline-options">
+      <button type="button" onClick={() => setOpenPanel("report")} className={`wbp-baseline-option wbp-baseline-report-option flex w-full items-center justify-between gap-4 border p-5 text-left text-gray-900 ${reportTone}`}>
+        <span className="text-xl font-bold">Baseline report <span aria-hidden="true">→</span></span>
+        <span className="wbp-baseline-option-scores text-sm font-semibold">Energy {Number.isFinite(baseline.energyScore) ? Math.round(baseline.energyScore) : "–"} · Health {Number.isFinite(baseline.healthScore) ? Math.round(baseline.healthScore) : "–"}</span>
+      </button>
+      <button type="button" onClick={() => setOpenPanel("retrofit")} className="wbp-baseline-option group relative flex min-h-44 w-full items-end overflow-hidden border border-emerald-900 bg-emerald-950 p-5 text-left text-white sm:min-h-52 sm:p-7" style={{ backgroundImage: "linear-gradient(90deg, rgba(9, 43, 34, .8), rgba(9, 43, 34, .12) 75%), url('/images/retrofit-options.png')", backgroundSize: "cover", backgroundPosition: "center" }}><span className="relative text-xl font-bold drop-shadow sm:text-2xl">Explore retrofit options <span aria-hidden="true">→</span></span></button>
+      <button type="button" onClick={() => setOpenPanel("sale")} className="wbp-baseline-option wbp-baseline-sale-option group flex min-h-32 w-full items-center overflow-hidden border border-gray-300 bg-gray-100 text-left text-gray-900 hover:border-emerald-700">
+        <span className="wbp-baseline-sale-label"><span>Sell baseline data <span aria-hidden="true">→</span></span></span>
+        <span aria-hidden="true" className="wbp-baseline-sale-data"><i /><i /><i /></span>
+        <span aria-hidden="true" className="wbp-baseline-sale-buyers"><i /><i /><i /></span>
+        <span aria-hidden="true" className="wbp-baseline-sale-flow wbp-baseline-sale-flow--out"><i /><i /><i /></span>
+        <span aria-hidden="true" className="wbp-baseline-sale-report"><i /><i /><i /><i /></span>
+        <span aria-hidden="true" className="wbp-baseline-sale-flow"><i /><i /><i /></span>
+        <img src="/images/bridgewood-baseline.png" alt="" className="wbp-baseline-sale-house" />
+      </button>
+    </div>
+
+    {openPanel === "report" ? <DetailSurface modal title="Baseline report" onClose={() => setOpenPanel(null)}>
+    <div className={`wbp-baseline-summary m-4 border p-4 sm:m-6 sm:p-5 ${reportTone}`} role="region" aria-label="Baseline findings" tabIndex={0}>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="text-base font-bold">Baseline report: issues found</h2>
       <div className="flex shrink-0 items-center gap-2">
-        <button type="button" onClick={onOpenDetailedReport} className="border border-emerald-800 px-2 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-50">Detailed report</button>
+        <button type="button" onClick={() => { setOpenPanel(null); onOpenDetailedReport?.(); }} className="border border-emerald-800 px-2 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-50">Detailed report</button>
       </div>
     </div>
     <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="Performance scores">
@@ -166,21 +184,7 @@ export default function BaselineDataPanel({ DetailSurface, onOpenDetailedReport,
       {historyError ? <p role="status" className="text-sm text-amber-800">Showing the last saved readings. <button type="button" className="underline" onClick={() => setHistoryRetry((value) => value + 1)}>Retry</button></p> : null}
     </div>
     </div>
-    <div className="wbp-baseline-options mt-7 border-t border-gray-200 pt-5">
-      <h3 className="mb-3 text-base font-bold">Options</h3>
-      <button type="button" onClick={() => setOpenPanel("retrofit")} className="wbp-baseline-option group relative flex min-h-44 w-full items-end overflow-hidden border border-emerald-900 bg-emerald-950 p-5 text-left text-white sm:min-h-52 sm:p-7" style={{ backgroundImage: "linear-gradient(90deg, rgba(9, 43, 34, .8), rgba(9, 43, 34, .12) 75%), url('/images/retrofit-options.png')", backgroundSize: "cover", backgroundPosition: "center" }}><span className="relative text-xl font-bold drop-shadow sm:text-2xl">Explore retrofit options <span aria-hidden="true">→</span></span></button>
-      <button type="button" onClick={() => setOpenPanel("sale")} className="wbp-baseline-option wbp-baseline-sale-option group mt-3 flex min-h-32 w-full items-center overflow-hidden border border-gray-300 bg-gray-100 text-left text-gray-900 hover:border-emerald-700">
-        <span className="wbp-baseline-sale-label">
-          <span>Sell baseline data <span aria-hidden="true">→</span></span>
-        </span>
-        <span aria-hidden="true" className="wbp-baseline-sale-data"><i /><i /><i /></span>
-        <span aria-hidden="true" className="wbp-baseline-sale-buyers"><i /><i /><i /></span>
-        <span aria-hidden="true" className="wbp-baseline-sale-flow wbp-baseline-sale-flow--out"><i /><i /><i /></span>
-        <span aria-hidden="true" className="wbp-baseline-sale-report"><i /><i /><i /><i /></span>
-        <span aria-hidden="true" className="wbp-baseline-sale-flow"><i /><i /><i /></span>
-        <img src="/images/bridgewood-baseline.png" alt="" className="wbp-baseline-sale-house" />
-      </button>
-    </div>
+    </DetailSurface> : null}
 
     {openPanel === "retrofit" ? <DetailSurface modal title="Explore Retrofit Options" onClose={() => setOpenPanel(null)}>
       <div className="px-4 py-5 text-sm sm:px-6">
