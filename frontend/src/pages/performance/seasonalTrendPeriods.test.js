@@ -1,6 +1,6 @@
 import { aggregateCalendarTrend, aggregateYearTrend, averageCalendarMetric, comfortTemperatureDomain, aggregateTypicalDay, energyUsagePosition, fillHistoricalHealthTrend, mergeSeasonalEnergyDays, selectSeasonTrendRecord, yearTrendDates } from "./BuildingDashboard";
 
-test("year view spans each day with measured values and gaps", () => {
+test("year view spans calendar weeks with measured averages and gaps", () => {
   const winter = { startDate: "2026-12-01" };
   expect(yearTrendDates(winter)).toEqual({ startDate: "2026-01-01", endDate: "2026-12-31" });
   const points = aggregateYearTrend([
@@ -8,13 +8,12 @@ test("year view spans each day with measured values and gaps", () => {
     { date: "2026-03-19", electricity: 5, gas: 10 },
     { date: "2026-07-01", electricity: 7, gas: 1 },
   ], winter);
-  expect(points).toHaveLength(365);
-  expect(points[0].electricity).toBeUndefined();
-  expect(points.find((point) => point.date === "2026-03-18").electricity).toBe(3);
-  expect(points.find((point) => point.date === "2026-03-19").electricity).toBe(5);
-  expect(points.find((point) => point.date === "2026-03-20").electricity).toBeUndefined();
-  expect(points.find((point) => point.date === "2026-07-01").gas).toBe(1);
-  expect(points[364].date).toBe("2026-12-31");
+  expect(points).toHaveLength(53);
+  expect(points[0].electricity).toBeNull();
+  expect(points.find((point) => point.date === "2026-03-16").electricity).toBe(4);
+  expect(points.find((point) => point.date === "2026-03-23").electricity).toBeNull();
+  expect(points.find((point) => point.date === "2026-06-29").gas).toBe(1);
+  expect(points[52].date).toBe("2026-12-28");
 });
 
 test("winter chart selects the current winter when an older winter is archived", () => {

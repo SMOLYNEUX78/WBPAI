@@ -1236,12 +1236,14 @@ export const yearTrendDates = (season) => {
 
 export const aggregateYearTrend = (rows, season) => {
   const { startDate, endDate } = yearTrendDates(season);
-  const measured = new Map((rows || []).map((row) => [row.date, row]));
-  const first = Date.parse(`${startDate}T00:00:00.000Z`);
-  const count = Math.round((Date.parse(`${endDate}T00:00:00.000Z`) - first) / 86400000) + 1;
+  const measured = new Map(aggregateCalendarTrend(rows, "weekly", startDate, endDate)
+    .map((point) => [point.date, point]));
+  const first = Date.parse(`${calendarTrendBucket(startDate, "weekly")}T00:00:00.000Z`);
+  const last = Date.parse(`${calendarTrendBucket(endDate, "weekly")}T00:00:00.000Z`);
+  const count = Math.round((last - first) / (7 * 86400000)) + 1;
   return Array.from({ length: count }, (_, slot) => {
-    const date = new Date(first + slot * 86400000).toISOString().slice(0, 10);
-    return { slot, date, label: date, ...measured.get(date) };
+    const date = new Date(first + slot * 7 * 86400000).toISOString().slice(0, 10);
+    return measured.get(date) || { slot, date, label: `Week of ${date}`, dayCount: 0, metricDayCounts: {} };
   });
 };
 
@@ -6865,10 +6867,11 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
     : trendPeriod === "day" ? aggregateTypicalDay(selectedSeasonTrendData)
     : aggregateCalendarTrend(datedTrendRows, "seasonal-weekly",
       selectedSeasonRecord?.startDate, selectedSeasonRecord?.endDate);
-  const yearStartMs = Date.parse(`${yearDates.startDate}T00:00:00.000Z`);
-  const yearDayCount = chartTrendData.length;
-  const yearMonthSlot = (month) => Math.round(
-    (Date.UTC(Number(yearDates.startDate.slice(0, 4)), month, 1) - yearStartMs) / 86400000);
+  const yearStartMs = Date.parse(`${chartTrendData[0]?.date || yearDates.startDate}T00:00:00.000Z`);
+  const yearWeekCount = Math.max(1, chartTrendData.length - 1);
+  const yearMonthSlot = (month) =>
+    (Date.UTC(Number(yearDates.startDate.slice(0, 4)), month, 1) - yearStartMs) / (7 * 86400000);
+  const yearMonthPosition = (month) => Math.max(0, Math.min(1, yearMonthSlot(month) / yearWeekCount));
   const dailyMeanFallbackMetrics = new Set(selectedSeasonTrendData.flatMap(
     (point) => point.dailyMeanFallbackKeys || []));
   const seasonMonthGroups = trendPeriod === "month" ? chartTrendData.reduce((groups, point, index) => {
@@ -7782,10 +7785,10 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
                     { name: "Autumn", start: 8, months: 3, color: "#fed7aa" },
                     { name: "Winter", start: 11, months: 1, color: "#bfdbfe" },
                   ].map((season, index) => <g key={`${season.name}-${index}`}>
-                    <rect x={chartPadding.left + (yearMonthSlot(season.start) / yearDayCount) * plotWidth}
-                      y={chartPadding.top} width={((yearMonthSlot(season.start + season.months) - yearMonthSlot(season.start)) / yearDayCount) * plotWidth}
+                    <rect x={chartPadding.left + yearMonthPosition(season.start) * plotWidth}
+                      y={chartPadding.top} width={(yearMonthPosition(season.start + season.months) - yearMonthPosition(season.start)) * plotWidth}
                       height={plotHeight} fill={season.color} opacity="0.24" />
-                    <text x={chartPadding.left + ((yearMonthSlot(season.start) + yearMonthSlot(season.start + season.months)) / 2 / yearDayCount) * plotWidth}
+                    <text x={chartPadding.left + ((yearMonthPosition(season.start) + yearMonthPosition(season.start + season.months)) / 2) * plotWidth}
                       y={chartPadding.top + 13} textAnchor="middle" fontSize="10"
                       fontWeight="700" fill="#374151">{season.name}</text>
                   </g>) : null}
@@ -7841,15 +7844,14 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
                         />
                       );
                     }) : null}
-                  {trendPeriod === "year" ? chartTrendData
-                    .filter((point) => point.date.endsWith("-01"))
-                    .map((point) => {
-                      const x = chartPadding.left + (point.slot / (chartTrendData.length - 1)) * plotWidth;
-                      return <g key={`year-month-${point.date}`}>
+                  {trendPeriod === "year" ? Array.from({ length: 12 }, (_, month) => {
+                      const date = `${yearDates.startDate.slice(0, 4)}-${String(month + 1).padStart(2, "0")}-01`;
+                      const x = chartPadding.left + yearMonthPosition(month) * plotWidth;
+                      return <g key={`year-month-${date}`}>
                         <line x1={x} x2={x} y1={chartPadding.top} y2={chartPadding.top + plotHeight}
                           stroke="#9ca3af" strokeWidth="1" opacity="0.45" />
                         <text x={x + 3} y={chartHeight - 16} textAnchor="start" fontSize="10" fill="#4b5563">
-                          {new Date(`${point.date}T00:00:00.000Z`).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })}
+                          {new Date(`${date}T00:00:00.000Z`).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })}
                         </text>
                       </g>;
                     }) : energyCalendarTrend ? chartTrendData
