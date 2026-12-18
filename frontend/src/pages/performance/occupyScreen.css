@@ -519,20 +519,24 @@
 .wbp-retrofit-pack a { color: #047857; text-decoration: underline; font-weight: 700; }
 .wbp-retrofit-pack li span { color: #4b5563; }
 
-.wbp-baseline-report > :not(.wbp-detail-backdrop) { max-width: 960px; margin-left: auto; margin-right: auto; }
+.wbp-baseline-report > :not(.wbp-detail-backdrop) { margin-left: auto; margin-right: auto; }
 .wbp-dashboard--baseline { display: flex; flex-direction: column; min-height: 100dvh; }
 .wbp-dashboard--baseline > .sticky { flex: none; }
 .wbp-dashboard--baseline > .overflow-hidden { flex: 1; min-height: 0; }
 .wbp-dashboard--baseline > .overflow-hidden > .flex { min-height: 100%; }
 .wbp-dashboard--baseline > .overflow-hidden > .flex > [aria-hidden="false"] { display: flex; flex-direction: column; }
 .wbp-dashboard--baseline .wbp-occupy-panel { flex: 1; min-height: 0; }
-.wbp-baseline-options { display: grid; width: 100%; max-width: 960px; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.wbp-baseline-options { display: grid; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .wbp-baseline-options h3 { grid-column: 1 / -1; }
-.wbp-baseline-options .wbp-baseline-option { min-height: 128px; margin-top: 0; padding: 18px; font-size: 18px; }
+.wbp-baseline-options .wbp-baseline-option { min-width: 0; min-height: 128px; margin-top: 0; padding: 18px; font-size: 18px; }
 .wbp-baseline-options .wbp-baseline-option > span { font-size: 18px; }
-.wbp-baseline-options .wbp-baseline-report-option { min-height: 128px; }
-.wbp-baseline-options .wbp-baseline-option-scores { font-size: 14px; text-align: right; }
+.wbp-baseline-options .wbp-baseline-report-option { min-height: 128px; flex-direction: column; align-items: flex-start; justify-content: space-between; }
+.wbp-baseline-options .wbp-baseline-option > .wbp-baseline-option-scores { font-size: 14px; text-align: left; }
 .wbp-baseline-options .wbp-baseline-sale-option { padding: 0; min-height: 128px; box-shadow: inset 4px 0 #047857; }
+.wbp-baseline-options .wbp-baseline-sale-data,
+.wbp-baseline-options .wbp-baseline-sale-buyers,
+.wbp-baseline-options .wbp-baseline-sale-flow,
+.wbp-baseline-options .wbp-baseline-sale-report { display: none; }
 .wbp-baseline-sale-house { width: 128px; height: 128px; flex: none; object-fit: cover; background: white; }
 .wbp-baseline-sale-flow { position: relative; display: flex; width: clamp(20px, 5%, 42px); height: 56px; flex: none; align-items: center; justify-content: space-around; }
 .wbp-baseline-sale-flow::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dotted #047857; }
@@ -568,9 +572,17 @@
   .wbp-baseline-sale-data i { height: 9px; }
 }
 @media (max-width: 520px) {
-  .wbp-baseline-options { grid-template-columns: minmax(0, 1fr); }
+  .wbp-baseline-options { gap: 6px; }
   .wbp-baseline-options .wbp-baseline-option,
-  .wbp-baseline-options .wbp-baseline-sale-option { min-height: 108px; }
+  .wbp-baseline-options .wbp-baseline-sale-option { min-height: 96px; }
+  .wbp-baseline-options .wbp-baseline-option { padding: 8px; }
+  .wbp-baseline-options .wbp-baseline-option > span,
+  .wbp-baseline-options .wbp-baseline-sale-label { font-size: 12px; line-height: 1.2; }
+  .wbp-baseline-options .wbp-baseline-report-option { gap: 4px; }
+  .wbp-baseline-options .wbp-baseline-option > .wbp-baseline-option-scores { font-size: 10px; }
+  .wbp-baseline-options .wbp-baseline-sale-option { padding: 0; }
+  .wbp-baseline-options .wbp-baseline-sale-label { padding: 8px; }
+  .wbp-baseline-options .wbp-baseline-sale-house { display: none; }
 }
 
 @media (min-width: 600px) and (max-width: 1100px) and (orientation: portrait) {
@@ -584,6 +596,8 @@
   .wbp-baseline-options .wbp-baseline-sale-option { min-height: 88px; padding: 0; }
   .wbp-baseline-sale-house { width: 88px; height: 88px; }
   .wbp-baseline-sale-label { padding: 8px 12px; }
+  .wbp-baseline-options .wbp-baseline-sale-option { padding: 0; }
+  .wbp-baseline-options .wbp-baseline-sale-label { padding: 8px; }
 }
 
 @media (min-width: 600px) and (max-width: 1100px) and (orientation: portrait) {
