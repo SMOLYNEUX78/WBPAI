@@ -1236,11 +1236,12 @@ export const yearTrendDates = (season) => {
 
 export const aggregateYearTrend = (rows, season) => {
   const { startDate, endDate } = yearTrendDates(season);
-  const measured = new Map(aggregateCalendarTrend(rows, "monthly", startDate, endDate)
-    .map((point) => [point.date, point]));
-  return Array.from({ length: 12 }, (_, slot) => {
-    const date = `${startDate.slice(0, 4)}-${String(slot + 1).padStart(2, "0")}`;
-    return measured.get(date) || { slot, date, label: date, dayCount: 0, metricDayCounts: {} };
+  const measured = new Map((rows || []).map((row) => [row.date, row]));
+  const first = Date.parse(`${startDate}T00:00:00.000Z`);
+  const count = Math.round((Date.parse(`${endDate}T00:00:00.000Z`) - first) / 86400000) + 1;
+  return Array.from({ length: count }, (_, slot) => {
+    const date = new Date(first + slot * 86400000).toISOString().slice(0, 10);
+    return { slot, date, label: date, ...measured.get(date) };
   });
 };
 
@@ -6864,6 +6865,10 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
     : trendPeriod === "day" ? aggregateTypicalDay(selectedSeasonTrendData)
     : aggregateCalendarTrend(datedTrendRows, "seasonal-weekly",
       selectedSeasonRecord?.startDate, selectedSeasonRecord?.endDate);
+  const yearStartMs = Date.parse(`${yearDates.startDate}T00:00:00.000Z`);
+  const yearDayCount = chartTrendData.length;
+  const yearMonthSlot = (month) => Math.round(
+    (Date.UTC(Number(yearDates.startDate.slice(0, 4)), month, 1) - yearStartMs) / 86400000);
   const dailyMeanFallbackMetrics = new Set(selectedSeasonTrendData.flatMap(
     (point) => point.dailyMeanFallbackKeys || []));
   const seasonMonthGroups = trendPeriod === "month" ? chartTrendData.reduce((groups, point, index) => {
@@ -7777,10 +7782,10 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
                     { name: "Autumn", start: 8, months: 3, color: "#fed7aa" },
                     { name: "Winter", start: 11, months: 1, color: "#bfdbfe" },
                   ].map((season, index) => <g key={`${season.name}-${index}`}>
-                    <rect x={chartPadding.left + (season.start / 12) * plotWidth}
-                      y={chartPadding.top} width={(season.months / 12) * plotWidth}
+                    <rect x={chartPadding.left + (yearMonthSlot(season.start) / yearDayCount) * plotWidth}
+                      y={chartPadding.top} width={((yearMonthSlot(season.start + season.months) - yearMonthSlot(season.start)) / yearDayCount) * plotWidth}
                       height={plotHeight} fill={season.color} opacity="0.24" />
-                    <text x={chartPadding.left + ((season.start + season.months / 2) / 12) * plotWidth}
+                    <text x={chartPadding.left + ((yearMonthSlot(season.start) + yearMonthSlot(season.start + season.months)) / 2 / yearDayCount) * plotWidth}
                       y={chartPadding.top + 13} textAnchor="middle" fontSize="10"
                       fontWeight="700" fill="#374151">{season.name}</text>
                   </g>) : null}
@@ -7836,7 +7841,18 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
                         />
                       );
                     }) : null}
-                  {energyCalendarTrend ? chartTrendData
+                  {trendPeriod === "year" ? chartTrendData
+                    .filter((point) => point.date.endsWith("-01"))
+                    .map((point) => {
+                      const x = chartPadding.left + (point.slot / (chartTrendData.length - 1)) * plotWidth;
+                      return <g key={`year-month-${point.date}`}>
+                        <line x1={x} x2={x} y1={chartPadding.top} y2={chartPadding.top + plotHeight}
+                          stroke="#9ca3af" strokeWidth="1" opacity="0.45" />
+                        <text x={x + 3} y={chartHeight - 16} textAnchor="start" fontSize="10" fill="#4b5563">
+                          {new Date(`${point.date}T00:00:00.000Z`).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })}
+                        </text>
+                      </g>;
+                    }) : energyCalendarTrend ? chartTrendData
                     .filter((_, index) => index % Math.max(1, Math.ceil(chartTrendData.length / 8)) === 0)
                     .map((point) => {
                       const x = chartPadding.left + (chartTrendData.length > 1
@@ -7866,7 +7882,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
                         </text>
                       );
                     }
-                  ) : calendarOverview ? chartTrendData.map((point, index) => {
+                  ) : trendPeriod === "month" ? chartTrendData.map((point, index) => {
                     const x = chartPadding.left +
                       (chartTrendData.length > 1 ? index / (chartTrendData.length - 1) * plotWidth : plotWidth / 2);
                     return <g key={`period-${point.date}`}>
@@ -7925,7 +7941,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
                       );
                     })}
                   {plottedTrendMetrics.map((metric) => <g key={metric.key}>
-                    {comfortTemperatureAxis && calendarOverview ? chartTrendData.map((point, index) => {
+                    {comfortTemperatureAxis && trendPeriod === "month" ? chartTrendData.map((point, index) => {
                       const min = point[`${metric.key}Min`];
                       const max = point[`${metric.key}Max`];
                       if (!Number.isFinite(min) || !Number.isFinite(max)) return null;
@@ -7938,7 +7954,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
                     }) : null}
                     <path d={trendPath(chartTrendData, metricRanges, metric)} fill="none"
                       stroke={metric.color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                    {calendarOverview ? chartTrendData.map((point, index) => {
+                    {trendPeriod === "month" ? chartTrendData.map((point, index) => {
                       const location = trendPoint(chartTrendData, metricRanges, point, metric, index);
                       return location ? <circle key={`${metric.key}-${point.date}`} cx={location.x} cy={location.y} r="4" fill={metric.color} /> : null;
                     }) : null}
@@ -8026,7 +8042,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
                         fontWeight="600"
                         fill="#111827"
                       >
-                        {hoveredTrendPoint.label}{calendarOverview ? ` (${hoveredTrendPoint.dayCount} day(s))` : ""}
+                        {hoveredTrendPoint.label}{trendPeriod === "month" ? ` (${hoveredTrendPoint.dayCount} day(s))` : ""}
                       </text>
                       {visibleTrendMetrics.map((metric, index) => {
                         const value = hoveredTrendPoint[metric.key];
