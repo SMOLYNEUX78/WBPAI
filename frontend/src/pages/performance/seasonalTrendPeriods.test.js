@@ -1,4 +1,13 @@
-import { aggregateCalendarTrend, averageCalendarMetric, comfortTemperatureDomain, aggregateTypicalDay, energyUsagePosition, fillHistoricalHealthTrend } from "./BuildingDashboard";
+import { aggregateCalendarTrend, averageCalendarMetric, comfortTemperatureDomain, aggregateTypicalDay, energyUsagePosition, fillHistoricalHealthTrend, selectSeasonTrendRecord } from "./BuildingDashboard";
+
+test("winter chart selects the current winter when an older winter is archived", () => {
+  const previous = { name: "Winter", key: "Winter-2026", startDate: "2025-12-01", dailyData: [] };
+  const current = { name: "Winter", key: "Winter-2027", startDate: "2026-12-01",
+    dailyData: [{ date: "2026-12-17", electricity: 4, gas: 12 }] };
+  const archive = { seasons: { [previous.key]: previous, [current.key]: current } };
+  expect(selectSeasonTrendRecord(archive, "Winter", current)).toBe(current);
+  expect(selectSeasonTrendRecord(archive, "Winter", { name: "Spring", key: "Spring-2027" })).toBe(current);
+});
 
 test("energy has the same band for equivalent hourly and daily values", () => {
   expect(energyUsagePosition(0.5, 1)).toBe(energyUsagePosition(12, 1, true));

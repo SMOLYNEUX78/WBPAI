@@ -1205,6 +1205,16 @@ const getMeteorologicalSeason = (date = new Date()) => {
   };
 };
 
+export const selectSeasonTrendRecord = (archive, seasonName, activeSeason) => {
+  const seasons = archive?.seasons || {};
+  if (seasonName === activeSeason.name && seasons[activeSeason.key]) {
+    return seasons[activeSeason.key];
+  }
+  return Object.values(seasons)
+    .filter((record) => record.name === seasonName)
+    .sort((a, b) => (b.startDate || "").localeCompare(a.startDate || ""))[0] || null;
+};
+
 const HOME_BUILDING = {
   id: "home",
   name: "Home",
@@ -6667,10 +6677,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
     new Date(Date.UTC(new Date().getUTCFullYear(), 3, 1))
   );
   const selectedSeasonRecord =
-    seasonalTrendRecords.find((record) => record.name === selectedTrendSeason) ||
-    (selectedTrendSeason === activeSeasonInfo.name
-      ? seasonalTrendArchive?.seasons?.[activeSeasonInfo.key]
-      : null) ||
+    selectSeasonTrendRecord(seasonalTrendArchive, selectedTrendSeason, activeSeasonInfo) ||
     (selectedTrendSeason === "Spring" ? springTrendSeason : null);
   const dateTrendSeason = selectedSeasonRecord ||
     (selectedTrendSeason === activeSeasonInfo.name ? activeSeasonInfo : null);
