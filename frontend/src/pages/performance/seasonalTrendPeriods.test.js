@@ -1,4 +1,19 @@
-import { aggregateCalendarTrend, averageCalendarMetric, comfortTemperatureDomain, aggregateTypicalDay, energyUsagePosition, fillHistoricalHealthTrend, mergeSeasonalEnergyDays, selectSeasonTrendRecord } from "./BuildingDashboard";
+import { aggregateCalendarTrend, aggregateYearTrend, averageCalendarMetric, comfortTemperatureDomain, aggregateTypicalDay, energyUsagePosition, fillHistoricalHealthTrend, mergeSeasonalEnergyDays, selectSeasonTrendRecord, yearTrendDates } from "./BuildingDashboard";
+
+test("year view spans twelve fixed months with measured values and gaps", () => {
+  const winter = { startDate: "2026-12-01" };
+  expect(yearTrendDates(winter)).toEqual({ startDate: "2026-01-01", endDate: "2026-12-31" });
+  const points = aggregateYearTrend([
+    { date: "2026-03-18", electricity: 3, gas: 8 },
+    { date: "2026-03-19", electricity: 5, gas: 10 },
+    { date: "2026-07-01", electricity: 7, gas: 1 },
+  ], winter);
+  expect(points).toHaveLength(12);
+  expect(points[0].electricity).toBeUndefined();
+  expect(points[2].electricity).toBe(4);
+  expect(points[6].gas).toBe(1);
+  expect(points[11].date).toBe("2026-12");
+});
 
 test("winter chart selects the current winter when an older winter is archived", () => {
   const previous = { name: "Winter", key: "Winter-2026", startDate: "2025-12-01", dailyData: [] };
