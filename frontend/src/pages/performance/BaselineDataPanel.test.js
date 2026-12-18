@@ -31,6 +31,7 @@ test("baseline report keeps the page concise and colour-codes the scores", () =>
   expect(screen.queryByText(/Upstairs RH: 72 %/)).not.toBeInTheDocument();
   expect(screen.getByText(/below LETI's 50 kWh\/m²\/year best-practice retrofit design target/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Detailed report" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /Baseline report/ }).querySelectorAll(".wbp-baseline-report-art i")).toHaveLength(5);
   expect(screen.getByRole("heading", { name: "Baseline report: issues found" }).parentElement).toContainElement(screen.getByRole("button", { name: "Detailed report" }));
   const saleButton = screen.getByRole("button", { name: /Sell baseline data/ });
   expect(saleButton).toHaveClass("min-h-32");

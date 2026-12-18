@@ -530,14 +530,22 @@
 .wbp-baseline-options h3 { grid-column: 1 / -1; }
 .wbp-baseline-options .wbp-baseline-option { min-width: 0; min-height: 128px; margin-top: 0; padding: 18px; font-size: 18px; }
 .wbp-baseline-options .wbp-baseline-option > span { font-size: 18px; }
-.wbp-baseline-options .wbp-baseline-report-option { min-height: 128px; flex-direction: column; align-items: flex-start; justify-content: space-between; }
+.wbp-baseline-options .wbp-baseline-report-option { position: relative; min-height: 128px; flex-direction: column; align-items: flex-start; justify-content: space-between; padding-right: 90px; }
 .wbp-baseline-options .wbp-baseline-option > .wbp-baseline-option-scores { font-size: 14px; text-align: left; }
+.wbp-baseline-report-art { position: absolute; top: 12px; right: 12px; display: flex; width: 60px; height: 72px; flex-direction: column; gap: 5px; padding: 10px 8px; border: 1px solid #7b928c; background: #fff; box-shadow: 4px 4px 0 #cbd5d1; }
+.wbp-baseline-report-art i { display: block; height: 5px; background: #a3b5ad; }
+.wbp-baseline-report-art i:first-child { width: 70%; height: 7px; background: #087f5b; }
+.wbp-baseline-report-art i:nth-child(2) { width: 95%; }
+.wbp-baseline-report-art i:nth-child(3) { width: 75%; }
+.wbp-baseline-report-art i:nth-child(4) { width: 90%; background: #dc6b33; }
+.wbp-baseline-report-art i:nth-child(5) { width: 55%; background: #2b69a4; }
 .wbp-baseline-options .wbp-baseline-sale-option { padding: 0; min-height: 128px; box-shadow: inset 4px 0 #047857; }
-.wbp-baseline-options .wbp-baseline-sale-data,
-.wbp-baseline-options .wbp-baseline-sale-buyers,
-.wbp-baseline-options .wbp-baseline-sale-flow,
-.wbp-baseline-options .wbp-baseline-sale-report { display: none; }
-.wbp-baseline-sale-house { width: 128px; height: 128px; flex: none; object-fit: cover; background: white; }
+.wbp-baseline-options .wbp-baseline-sale-data { display: flex; width: 22px; height: 42px; margin-right: 2px; }
+.wbp-baseline-options .wbp-baseline-sale-buyers { display: flex; width: 20px; height: 42px; }
+.wbp-baseline-options .wbp-baseline-sale-flow { display: flex; width: 10px; height: 42px; }
+.wbp-baseline-options .wbp-baseline-sale-flow--out { width: 8px; }
+.wbp-baseline-options .wbp-baseline-sale-report { display: flex; width: 28px; height: 42px; padding: 4px; }
+.wbp-baseline-sale-house { width: clamp(54px, 7vw, 96px); height: 128px; flex: none; object-fit: cover; background: white; }
 .wbp-baseline-sale-flow { position: relative; display: flex; width: clamp(20px, 5%, 42px); height: 56px; flex: none; align-items: center; justify-content: space-around; }
 .wbp-baseline-sale-flow::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dotted #047857; }
 .wbp-baseline-sale-flow i { position: relative; width: 6px; height: 6px; border-radius: 50%; background: #047857; }
@@ -583,6 +591,14 @@
   .wbp-baseline-options .wbp-baseline-sale-option { padding: 0; }
   .wbp-baseline-options .wbp-baseline-sale-label { padding: 8px; }
   .wbp-baseline-options .wbp-baseline-sale-house { display: none; }
+  .wbp-baseline-options .wbp-baseline-sale-data,
+  .wbp-baseline-options .wbp-baseline-sale-buyers,
+  .wbp-baseline-options .wbp-baseline-sale-flow { display: none; }
+  .wbp-baseline-options .wbp-baseline-sale-report { width: 22px; height: 34px; margin-right: 5px; }
+  .wbp-baseline-options .wbp-baseline-report-option { padding-right: 34px; }
+  .wbp-baseline-report-art { top: 8px; right: 7px; width: 22px; height: 30px; gap: 2px; padding: 4px 3px; box-shadow: 2px 2px 0 #cbd5d1; }
+  .wbp-baseline-report-art i { height: 2px; }
+  .wbp-baseline-report-art i:first-child { height: 3px; }
 }
 
 @media (min-width: 600px) and (max-width: 1100px) and (orientation: portrait) {
@@ -591,10 +607,11 @@
   .wbp-baseline-options { gap: 8px; }
   .wbp-baseline-options h3 { margin-bottom: 0; font-size: 14px; }
   .wbp-baseline-options .wbp-baseline-option { min-height: 88px; padding: 12px; }
-  .wbp-baseline-options .wbp-baseline-report-option { min-height: 88px; }
+  .wbp-baseline-options .wbp-baseline-report-option { min-height: 88px; padding-right: 76px; }
+  .wbp-baseline-report-art { top: 8px; right: 8px; width: 52px; height: 60px; gap: 4px; padding: 8px 6px; }
   .wbp-baseline-options .wbp-baseline-option > span { font-size: 16px; }
   .wbp-baseline-options .wbp-baseline-sale-option { min-height: 88px; padding: 0; }
-  .wbp-baseline-sale-house { width: 88px; height: 88px; }
+  .wbp-baseline-sale-house { width: 54px; height: 88px; }
   .wbp-baseline-sale-label { padding: 8px 12px; }
   .wbp-baseline-options .wbp-baseline-sale-option { padding: 0; }
   .wbp-baseline-options .wbp-baseline-sale-label { padding: 8px; }
