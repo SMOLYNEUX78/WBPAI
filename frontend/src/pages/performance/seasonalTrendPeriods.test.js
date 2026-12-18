@@ -7,6 +7,7 @@ test("winter chart selects the current winter when an older winter is archived",
   const archive = { seasons: { [previous.key]: previous, [current.key]: current } };
   expect(selectSeasonTrendRecord(archive, "Winter", current)).toBe(current);
   expect(selectSeasonTrendRecord(archive, "Winter", { name: "Spring", key: "Spring-2027" })).toBe(current);
+  expect(selectSeasonTrendRecord({ seasons: { [previous.key]: previous } }, "Winter", current)).toBe(current);
 });
 
 test("energy has the same band for equivalent hourly and daily values", () => {

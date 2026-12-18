@@ -1207,8 +1207,8 @@ const getMeteorologicalSeason = (date = new Date()) => {
 
 export const selectSeasonTrendRecord = (archive, seasonName, activeSeason) => {
   const seasons = archive?.seasons || {};
-  if (seasonName === activeSeason.name && seasons[activeSeason.key]) {
-    return seasons[activeSeason.key];
+  if (seasonName === activeSeason.name) {
+    return seasons[activeSeason.key] || activeSeason;
   }
   return Object.values(seasons)
     .filter((record) => record.name === seasonName)
@@ -5477,8 +5477,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
   useEffect(() => {
     if (!isActive || !["trends", "report"].includes(occupyDetail) || dataSourceBuildingId !== "home") return;
     const archive = readCachedSeasonalTrendArchive();
-    const season = Object.values(archive.seasons).find((record) => record.name === selectedTrendSeason)
-      || (selectedTrendSeason === activeSeasonInfo.name ? activeSeasonInfo : null);
+    const season = selectSeasonTrendRecord(archive, selectedTrendSeason, activeSeasonInfo);
     if (!season?.startDate || !season?.endDate) return;
     if (season.data?.some((point) => Number.isFinite(point.electricity) || Number.isFinite(point.gas))) return;
 
