@@ -1234,6 +1234,15 @@ export const yearTrendDates = (season) => {
   return { startDate: `${year}-01-01`, endDate: `${year}-12-31` };
 };
 
+export const toggleTrendGroupSelection = (current, group) => {
+  if (group === "all") return "all";
+  const selected = current === "all" ? [] : current.split("+");
+  const next = selected.includes(group)
+    ? selected.filter((key) => key !== group)
+    : ["energy", "comfort", "health"].filter((key) => selected.includes(key) || key === group);
+  return next.length ? next.join("+") : "all";
+};
+
 export const aggregateYearTrend = (rows, season) => {
   const { startDate, endDate } = yearTrendDates(season);
   const measured = new Map(aggregateCalendarTrend(rows, "weekly", startDate, endDate)
@@ -6714,6 +6723,9 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
   const dateTrendSeason = selectedSeasonRecord ||
     (selectedTrendSeason === activeSeasonInfo.name ? activeSeasonInfo : null);
   const yearDates = yearTrendDates(dateTrendSeason);
+  const energyAveragePeriod = trendPeriod === "year"
+    ? `calendar year ${yearDates.startDate.slice(0, 4)}`
+    : `${selectedTrendSeason.toLowerCase()} (${selectedSeasonRecord?.startDate || "?"} to ${selectedSeasonRecord?.endDate || "?"})`;
   const yearKey = `${dataSourceBuildingId}:${yearDates.startDate}`;
   const datedTrendRows = mergeSeasonalEnergyDays(
     selectedSeasonRecord?.dailyData,
@@ -6853,7 +6865,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
     .flatMap((record) => record.dailyData || [])
     .filter((row) => row.date >= yearDates.startDate && row.date <= yearDates.endDate);
   const calendarOverview = trendPeriod === "month" || trendPeriod === "year";
-  const energyCalendarTrend = trendMetricGroupKey === "energy" &&
+  const energyCalendarTrend = trendMetricGroupKey.split("+").includes("energy") &&
     datedTrendRows.some((row) => Number.isFinite(row.electricity) || Number.isFinite(row.gas));
   const chartTrendData = trendPeriod === "year"
     ? aggregateYearTrend(yearRows, dateTrendSeason)
@@ -6926,6 +6938,9 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
     }))
     .filter((group) => group.key === "all" || group.metricKeys.length > 0);
   const selectedTrendMetricGroupKey = trendMetricGroupKey;
+  const selectedTrendGroupKeys = trendMetricGroupKey === "all" ? [] : trendMetricGroupKey.split("+");
+  const selectedGroupMetricKeys = [...new Set(selectedTrendGroupKeys.flatMap((groupKey) =>
+    activeTrendMetricGroups.find((group) => group.key === groupKey)?.metricKeys || []))];
   const selectedActiveTrendMetrics = selectedTrendMetricKeys.length
     ? activeTrendMetrics.filter((metric) =>
         selectedTrendMetricKeys.includes(metric.key)
@@ -6948,14 +6963,14 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
       metricKeys: HEALTH_TREND_KEYS.filter((key) => key.startsWith("downstairs")),
     },
   ];
-  const healthTrendSelected = selectedTrendMetricGroupKey === "health";
+  const healthTrendSelected = selectedTrendGroupKeys.includes("health");
   const activeHealthTrendArea =
     healthTrendAreaOptions.find((option) => option.key === selectedHealthTrendArea) ||
     healthTrendAreaOptions[0];
   const areaFilteredTrendMetrics =
     healthTrendSelected && activeHealthTrendArea?.key !== "all"
       ? selectedActiveTrendMetrics.filter((metric) =>
-          activeHealthTrendArea.metricKeys.includes(metric.key)
+          !HEALTH_TREND_KEYS.includes(metric.key) || activeHealthTrendArea.metricKeys.includes(metric.key)
         )
       : selectedActiveTrendMetrics;
   const visibleTrendMetrics =
@@ -6968,7 +6983,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
       : selectedActiveTrendMetrics.length
       ? selectedActiveTrendMetrics
       : activeTrendMetrics;
-  const comfortTemperatureAxis = selectedTrendMetricGroupKey === "comfort";
+  const comfortTemperatureAxis = selectedTrendGroupKeys.length === 1 && selectedTrendGroupKeys[0] === "comfort";
   const plottedTrendMetrics = comfortTemperatureAxis
     ? visibleTrendMetrics.filter((metric) => metric.key === "internalTemp" || metric.key === "externalTemp")
     : visibleTrendMetrics;
@@ -6985,44 +7000,27 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
         return cleanedKeys.length === 1
           ? selectedTrendMetricGroupKey === "all"
             ? []
-            : activeTrendMetricGroups.find((group) => group.key === selectedTrendMetricGroupKey)?.metricKeys.filter((key) =>
-                selectedTrendMetricGroupKey !== "health" || selectedHealthTrendArea === "all" || key.startsWith(selectedHealthTrendArea)
-              ) || []
+            : selectedGroupMetricKeys.filter((key) =>
+                !HEALTH_TREND_KEYS.includes(key) || selectedHealthTrendArea === "all" || key.startsWith(selectedHealthTrendArea))
           : cleanedKeys.filter((key) => key !== metricKey);
       }
 
       return [...cleanedKeys, metricKey];
     });
   };
-  const selectTrendMetricGroup = (groupKey, metricKeys) => {
-    setTrendMetricGroupKey(groupKey);
-    if (metricKeys.length === 0) {
+  const selectTrendMetricGroup = (groupKey) => {
+    const nextSelection = toggleTrendGroupSelection(trendMetricGroupKey, groupKey);
+    setTrendMetricGroupKey(nextSelection);
+    if (nextSelection === "all") {
       setSelectedTrendMetricKeys([]);
       setSelectedHealthTrendArea("all");
       return;
     }
-
-    const filteredKeys = metricKeys.filter((key) =>
-      activeTrendMetricKeys.includes(key)
-    );
-    const healthKeys = HEALTH_TREND_KEYS;
-    const isHealthGroup =
-      filteredKeys.length === healthKeys.filter((key) =>
-        activeTrendMetricKeys.includes(key)
-      ).length &&
-      filteredKeys.every((key) => healthKeys.includes(key));
-
-    if (isHealthGroup && selectedHealthTrendArea !== "all") {
-      const areaKeys =
-        healthTrendAreaOptions.find((option) => option.key === selectedHealthTrendArea)
-          ?.metricKeys || filteredKeys;
-      setSelectedTrendMetricKeys(areaKeys);
-      return;
-    }
-
-    setSelectedTrendMetricKeys(
-      filteredKeys
-    );
+    const groups = nextSelection.split("+");
+    setSelectedTrendMetricKeys([...new Set(groups.flatMap((key) =>
+      activeTrendMetricGroups.find((group) => group.key === key)?.metricKeys || []))]
+      .filter((key) => !HEALTH_TREND_KEYS.includes(key) || selectedHealthTrendArea === "all" ||
+        key.startsWith(selectedHealthTrendArea)));
   };
   const selectHealthTrendArea = (areaKey) => {
     const option = healthTrendAreaOptions.find((item) => item.key === areaKey);
@@ -7032,7 +7030,10 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
     }
 
     setSelectedHealthTrendArea(areaKey);
-    setSelectedTrendMetricKeys(option.metricKeys);
+    setSelectedTrendMetricKeys([...new Set([
+      ...selectedGroupMetricKeys.filter((key) => !HEALTH_TREND_KEYS.includes(key)),
+      ...option.metricKeys.filter((key) => activeTrendMetricKeys.includes(key)),
+    ])]);
 
     if (areaKey !== "all") {
       fetchWeeklyPerformanceTrend();
@@ -7330,10 +7331,11 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
       </button>
     );
   };
-  const selectableGroupKeys = activeTrendMetricGroups.find((group) => group.key === selectedTrendMetricGroupKey)?.metricKeys || [];
+  const selectableGroupKeys = selectedGroupMetricKeys;
   const selectableTrendMetrics = activeTrendMetrics.filter((metric) =>
     (selectedTrendMetricGroupKey === "all" || selectableGroupKeys.includes(metric.key)) &&
-    (!healthTrendSelected || selectedHealthTrendArea === "all" || metric.key.startsWith(selectedHealthTrendArea))
+    (!healthTrendSelected || selectedHealthTrendArea === "all" ||
+      !HEALTH_TREND_KEYS.includes(metric.key) || metric.key.startsWith(selectedHealthTrendArea))
   );
   const visibleDownstairsMetrics = selectableTrendMetrics.filter((metric) =>
     metric.key.startsWith("downstairs")
@@ -8085,17 +8087,17 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
 
               <div className="flex flex-wrap gap-2 text-xs">
                 {activeTrendMetricGroups.map((group) => {
-                  const groupSelected = selectedTrendMetricGroupKey === group.key;
+                  const groupSelected = group.key === "all"
+                    ? selectedTrendMetricGroupKey === "all"
+                    : selectedTrendGroupKeys.includes(group.key);
 
                   return (
                     <button
                       type="button"
                       key={group.key}
+                      aria-pressed={groupSelected}
                       onClick={() => {
-                        if (group.key === "energy" && !chartTrendData.some((point) =>
-                          Number.isFinite(point.electricity) || Number.isFinite(point.gas)
-                        ) && datedTrendRows.length) setTrendPeriod("month");
-                        selectTrendMetricGroup(group.key, group.metricKeys);
+                        selectTrendMetricGroup(group.key);
                       }}
                       className={`rounded border px-3 py-1.5 font-semibold transition ${
                         groupSelected
@@ -8108,6 +8110,12 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
                   );
                 })}
               </div>
+              {(selectedTrendMetricGroupKey === "all" || selectedTrendGroupKeys.includes("energy")) &&
+                activeTrendMetricKeys.some((key) => key === "electricity" || key === "gas") ? (
+                <p className="text-xs text-gray-600">
+                  Energy: average per measured day in {energyAveragePeriod}. Only days with readings count.
+                </p>
+              ) : null}
               {dataSourceBuildingId === "home" && healthTrendSelected ? (
                 <div className="flex flex-wrap gap-2 text-xs">
                   {healthTrendAreaOptions.map((option) => {

@@ -1,4 +1,12 @@
-import { aggregateCalendarTrend, aggregateYearTrend, averageCalendarMetric, comfortTemperatureDomain, aggregateTypicalDay, energyUsagePosition, fillHistoricalHealthTrend, mergeSeasonalEnergyDays, selectSeasonTrendRecord, yearTrendDates } from "./BuildingDashboard";
+import { aggregateCalendarTrend, aggregateYearTrend, averageCalendarMetric, comfortTemperatureDomain, aggregateTypicalDay, energyUsagePosition, fillHistoricalHealthTrend, mergeSeasonalEnergyDays, selectSeasonTrendRecord, toggleTrendGroupSelection, yearTrendDates } from "./BuildingDashboard";
+
+test("trend groups can be combined and toggled independently", () => {
+  expect(toggleTrendGroupSelection("all", "energy")).toBe("energy");
+  expect(toggleTrendGroupSelection("energy", "comfort")).toBe("energy+comfort");
+  expect(toggleTrendGroupSelection("energy+comfort", "energy")).toBe("comfort");
+  expect(toggleTrendGroupSelection("comfort", "comfort")).toBe("all");
+  expect(toggleTrendGroupSelection("energy+health", "all")).toBe("all");
+});
 
 test("year view spans calendar weeks with measured averages and gaps", () => {
   const winter = { startDate: "2026-12-01" };
