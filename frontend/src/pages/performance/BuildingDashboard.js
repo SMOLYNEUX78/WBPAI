@@ -7689,7 +7689,6 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
                     onClick={() => {
                       if (seasonAvailable) {
                         setSelectedTrendSeason(season);
-                        if (season === "Winter") setTrendPeriod("month");
                         setHoveredTrendSlot(null);
                       }
                     }}
