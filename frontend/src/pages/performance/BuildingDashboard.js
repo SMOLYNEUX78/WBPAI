@@ -6837,10 +6837,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
           .order("saving_date", { ascending: true }).limit(400),
       ]);
       if (cancelled) return;
-      const archivedDays = Object.values(seasonalTrendArchive?.seasons || {})
-        .flatMap((record) => record.dailyData || [])
-        .filter((row) => row.date >= yearDates.startDate && row.date <= yearDates.endDate);
-      const days = new Map(archivedDays.map((row) => [row.date, row]));
+      const days = new Map();
       (health.data || []).forEach((row) => {
         const previous = days.get(row.reading_date) || {};
         days.set(row.reading_date, { ...previous, date: row.reading_date,
@@ -6861,9 +6858,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
     // The year is selected explicitly; seasonal archive updates must not restart its request.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isActive, trendPeriod, dataSourceBuildingId, yearKey]);
-  const yearRows = yearTrendDays[yearKey] || Object.values(seasonalTrendArchive?.seasons || {})
-    .flatMap((record) => record.dailyData || [])
-    .filter((row) => row.date >= yearDates.startDate && row.date <= yearDates.endDate);
+  const yearRows = yearTrendDays[yearKey] || [];
   const calendarOverview = trendPeriod === "month" || trendPeriod === "year";
   const energyCalendarTrend = trendMetricGroupKey.split("+").includes("energy") &&
     datedTrendRows.some((row) => Number.isFinite(row.electricity) || Number.isFinite(row.gas));
