@@ -6722,7 +6722,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
     (selectedTrendSeason === "Spring" ? springTrendSeason : null);
   const dateTrendSeason = selectedSeasonRecord ||
     (selectedTrendSeason === activeSeasonInfo.name ? activeSeasonInfo : null);
-  const yearDates = yearTrendDates(dateTrendSeason);
+  const yearDates = yearTrendDates(activeSeasonInfo);
   const energyAveragePeriod = trendPeriod === "year"
     ? `calendar year ${yearDates.startDate.slice(0, 4)}`
     : `${selectedTrendSeason.toLowerCase()} (${selectedSeasonRecord?.startDate || "?"} to ${selectedSeasonRecord?.endDate || "?"})`;
@@ -6868,7 +6868,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
   const energyCalendarTrend = trendMetricGroupKey.split("+").includes("energy") &&
     datedTrendRows.some((row) => Number.isFinite(row.electricity) || Number.isFinite(row.gas));
   const chartTrendData = trendPeriod === "year"
-    ? aggregateYearTrend(yearRows, dateTrendSeason)
+    ? aggregateYearTrend(yearRows, activeSeasonInfo)
     : energyCalendarTrend && trendPeriod === "day"
     ? datedTrendRows.filter((row) => row.date < new Date().toISOString().slice(0, 10))
       .map((row, slot) => ({ ...row, slot, label: row.date }))
