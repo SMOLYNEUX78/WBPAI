@@ -1,4 +1,10 @@
-import { aggregateCalendarTrend, aggregateYearTrend, averageCalendarMetric, comfortTemperatureDomain, aggregateTypicalDay, energyUsagePosition, fillHistoricalHealthTrend, mergeSeasonalEnergyDays, selectSeasonTrendRecord, toggleTrendGroupSelection, yearTrendDates } from "./BuildingDashboard";
+import { aggregateCalendarTrend, aggregateYearTrend, averageCalendarMetric, comfortTemperatureDomain, aggregateTypicalDay, energyUsagePosition, fillHistoricalHealthTrend, mergeSeasonalEnergyDays, selectSeasonTrendRecord, toggleTrendGroupSelection, yearEnergyReferenceHourly, yearTrendDates } from "./BuildingDashboard";
+
+test("year energy scale uses annual points rather than a selected season", () => {
+  const annual = [{ gas: 12, electricity: 4 }, { gas: 36, electricity: 8 }];
+  expect(yearEnergyReferenceHourly(annual, "gas")).toBe(1.5);
+  expect(yearEnergyReferenceHourly(annual, "electricity")).toBe(8 / 24);
+});
 
 test("trend groups can be combined and toggled independently", () => {
   expect(toggleTrendGroupSelection("all", "energy")).toBe("energy");

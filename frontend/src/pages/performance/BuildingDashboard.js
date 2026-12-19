@@ -1049,6 +1049,9 @@ export const energyUsagePosition = (value, referenceHourly, dailyTotal = false) 
   return 35 + fraction * 30;
 };
 
+export const yearEnergyReferenceHourly = (points, key) =>
+  Math.max(0, ...points.map((point) => Number.isFinite(point[key]) ? point[key] / 24 : 0));
+
 export const fillHistoricalHealthTrend = (hourlyRows = [], dailyRows = []) => {
   if (!hourlyRows.length || !dailyRows.length) return hourlyRows;
   const missingKeys = HEALTH_TREND_KEYS.filter((key) =>
@@ -7060,7 +7063,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
     return ranges;
   }, {});
   const energyReferenceHourly = Object.fromEntries(["electricity", "gas"].map((key) => [key,
-    Math.max(0,
+    trendPeriod === "year" ? yearEnergyReferenceHourly(chartTrendData, key) : Math.max(0,
       ...selectedSeasonTrendData.map((point) => Number.isFinite(point[key]) ? point[key] : 0),
       ...datedTrendRows.map((point) => Number.isFinite(point[key]) ? point[key] / 24 : 0))]));
   const hoveredTrendPoint = Number.isInteger(hoveredTrendSlot)
