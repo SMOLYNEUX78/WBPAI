@@ -1238,6 +1238,26 @@ export const yearTrendDates = (season) => {
   return { startDate: `${year}-01-01`, endDate: `${year}-12-31` };
 };
 
+export const mergeYearTrendSources = (annualRows, seasonRecords, { startDate, endDate }) => {
+  const healthKeys = DATED_TREND_KEYS.filter((key) => key !== "electricity" && key !== "gas");
+  const days = new Map();
+  (seasonRecords || []).flatMap((record) => record.dailyData || []).forEach((row) => {
+    if (row.date < startDate || row.date > endDate) return;
+    const previous = days.get(row.date) || { date: row.date };
+    const health = Object.fromEntries([...healthKeys, "externalTempPeak"]
+      .filter((key) => Number.isFinite(row[key])).map((key) => [key, row[key]]));
+    days.set(row.date, { ...previous, ...health });
+  });
+  (annualRows || []).forEach((row) => {
+    if (row.date < startDate || row.date > endDate) return;
+    const previous = days.get(row.date) || { date: row.date };
+    const values = Object.fromEntries([...DATED_TREND_KEYS, "externalTempPeak"]
+      .filter((key) => Number.isFinite(row[key])).map((key) => [key, row[key]]));
+    days.set(row.date, { ...previous, ...values });
+  });
+  return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
+};
+
 export const toggleTrendGroupSelection = (current, group) => {
   if (group === "all") return "all";
   const selected = current === "all" ? [] : current.split("+");
@@ -1915,6 +1935,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
   const [trendPeriod, setTrendPeriod] = useState("week");
   const [seasonalEnergyDays, setSeasonalEnergyDays] = useState({});
   const [yearTrendDays, setYearTrendDays] = useState({});
+  const [yearTrendError, setYearTrendError] = useState("");
   const loadedDatedHealthRef = useRef(new Set());
   const [datedTrendError, setDatedTrendError] = useState("");
   const [selectedTrendMetricKeys, setSelectedTrendMetricKeys] = useState([]);
@@ -6853,14 +6874,17 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
       });
       setYearTrendDays((current) => ({ ...current, [yearKey]: mergeSeasonalEnergyDays(
         [...days.values()], energy.data || [], new Date().toISOString().slice(0, 10)) }));
-      if (health.error || energy.error) console.warn("Some yearly readings are unavailable", health.error || energy.error);
+      if (health.error || energy.error) {
+        console.warn("Some yearly readings are unavailable", health.error || energy.error);
+        setYearTrendError(health.error ? "Some annual comfort and health history is unavailable." : "Some annual energy history is unavailable.");
+      } else setYearTrendError("");
     };
     loadYear();
     return () => { cancelled = true; };
     // The year is selected explicitly; seasonal archive updates must not restart its request.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isActive, trendPeriod, dataSourceBuildingId, yearKey]);
-  const yearRows = yearTrendDays[yearKey] || [];
+  const yearRows = mergeYearTrendSources(yearTrendDays[yearKey], seasonalTrendRecords, yearDates);
   const calendarOverview = trendPeriod === "month" || trendPeriod === "year";
   const energyCalendarTrend = trendMetricGroupKey.split("+").includes("energy") &&
     datedTrendRows.some((row) => Number.isFinite(row.electricity) || Number.isFinite(row.gas));
@@ -8138,6 +8162,8 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
               ) : null}
               {datedTrendError && (trendPeriod !== "week" || selectedTrendSeason !== activeSeasonInfo.name)
                 ? <p className="text-xs text-red-700">{datedTrendError}</p> : null}
+              {trendPeriod === "year" && yearTrendError
+                ? <p className="text-xs text-red-700">{yearTrendError}</p> : null}
 
               {showFloorMetricColumns ? (
                 <div className="space-y-3 text-xs">

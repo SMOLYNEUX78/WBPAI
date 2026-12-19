@@ -1,4 +1,14 @@
-import { aggregateCalendarTrend, aggregateYearTrend, averageCalendarMetric, comfortTemperatureDomain, aggregateTypicalDay, energyUsagePosition, fillHistoricalHealthTrend, mergeSeasonalEnergyDays, selectSeasonTrendRecord, toggleTrendGroupSelection, yearEnergyReferenceHourly, yearTrendDates } from "./BuildingDashboard";
+import { aggregateCalendarTrend, aggregateYearTrend, averageCalendarMetric, comfortTemperatureDomain, aggregateTypicalDay, energyUsagePosition, fillHistoricalHealthTrend, mergeSeasonalEnergyDays, mergeYearTrendSources, selectSeasonTrendRecord, toggleTrendGroupSelection, yearEnergyReferenceHourly, yearTrendDates } from "./BuildingDashboard";
+
+test("year view keeps archived health without importing seasonal energy", () => {
+  const dates = { startDate: "2026-01-01", endDate: "2026-12-31" };
+  const seasons = [{ dailyData: [{ date: "2026-07-01", gas: 99, internalTemp: 21, upstairsHumidity: 55 }] }];
+  const rows = mergeYearTrendSources([{ date: "2026-07-01", gas: 8, electricity: 3 }], seasons, dates);
+  expect(rows).toEqual([{ date: "2026-07-01", gas: 8, electricity: 3, internalTemp: 21, upstairsHumidity: 55 }]);
+  const points = aggregateYearTrend(rows, { startDate: "2026-12-01" });
+  expect(points.find((point) => point.date === "2026-06-29")).toMatchObject({ gas: 8, internalTemp: 21, upstairsHumidity: 55 });
+  expect(mergeYearTrendSources([], seasons, dates)[0].gas).toBeUndefined();
+});
 
 test("year energy scale uses annual points rather than a selected season", () => {
   const annual = [{ gas: 12, electricity: 4 }, { gas: 36, electricity: 8 }];
