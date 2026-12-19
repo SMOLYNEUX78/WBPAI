@@ -24,6 +24,7 @@ import { normaliseSerial, readDeviceScan, suggestDeviceCandidates, visibleDevice
 import { connectionForSensor } from "./sensorConnectors";
 import { calculateModelledWalletBalance } from "./dataWallet";
 import { performanceShade } from "./performanceShade";
+import { fetchSeasonalDailyRange } from "./historicalHealth";
 import "./occupyScreen.css";
 
 export const DetailSurface = ({ children, title, onClose, modal, headerExtra, stableHeight = false }) => {
@@ -6826,11 +6827,9 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
     let cancelled = false;
     const loadYear = async () => {
       const [health, energy] = await Promise.all([
-        supabase.rpc("get_seasonal_performance_daily", {
-          p_building_id: dataSourceBuildingId,
-          p_start_date: yearDates.startDate,
-          p_end_date: yearDates.endDate,
-        }),
+        fetchSeasonalDailyRange(supabase, dataSourceBuildingId, yearDates.startDate, yearDates.endDate)
+          .then((data) => ({ data, error: null }))
+          .catch((error) => ({ data: [], error })),
         supabase.from("CarbonSavingsDaily")
           .select("saving_date,baseline_electricity_kwh,baseline_gas_kwh")
           .eq("building_id", dataSourceBuildingId)

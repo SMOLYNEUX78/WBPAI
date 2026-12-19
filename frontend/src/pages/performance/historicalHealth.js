@@ -32,9 +32,9 @@ const checks = [
   { field: "upstairs_no2", label: "Upstairs NO2", unit: "ppb", red: (v) => v >= 100 },
 ];
 
-export async function fetchHistoricalHealthDays(supabase, buildingId, now = new Date()) {
-  const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  const start = end - 364 * DAY_MS;
+export async function fetchSeasonalDailyRange(supabase, buildingId, startDate, endDate) {
+  const start = Date.parse(`${startDate}T00:00:00.000Z`);
+  const end = Date.parse(`${endDate}T00:00:00.000Z`);
   const rows = [];
   for (let from = start; from <= end; from += 91 * DAY_MS) {
     const { data, error } = await supabase.rpc("get_seasonal_performance_daily", {
@@ -46,6 +46,13 @@ export async function fetchHistoricalHealthDays(supabase, buildingId, now = new 
     rows.push(...(data || []));
   }
   return rows;
+}
+
+export async function fetchHistoricalHealthDays(supabase, buildingId, now = new Date()) {
+  const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const start = end - 364 * DAY_MS;
+  return fetchSeasonalDailyRange(supabase, buildingId,
+    new Date(start).toISOString().slice(0, 10), new Date(end).toISOString().slice(0, 10));
 }
 
 export function summariseHistoricalHealth(rows) {
