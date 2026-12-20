@@ -1,4 +1,4 @@
-import { aggregateCalendarTrend, aggregateYearTrend, averageCalendarMetric, comfortTemperatureDomain, aggregateTypicalDay, energyUsagePosition, fillHistoricalHealthTrend, isFullPictureTrendSelection, mergeSeasonalEnergyDays, mergeYearTrendSources, selectSeasonTrendRecord, toggleTrendGroupSelection, useEnergyCalendarTrend, yearEnergyReferenceHourly, yearTrendDates } from "./BuildingDashboard";
+import { aggregateCalendarTrend, aggregateYearTrend, averageCalendarMetric, comfortTemperatureDomain, aggregateTypicalDay, energyUsagePosition, fillDailyEnergyMean, fillHistoricalHealthTrend, isFullPictureTrendSelection, mergeSeasonalEnergyDays, mergeYearTrendSources, selectSeasonTrendRecord, toggleTrendGroupSelection, useEnergyCalendarTrend, yearEnergyReferenceHourly, yearTrendDates } from "./BuildingDashboard";
 
 test("year view keeps archived health without importing seasonal energy", () => {
   const dates = { startDate: "2026-01-01", endDate: "2026-12-31" };
@@ -79,6 +79,24 @@ test("December energy remains available when the health archive has no energy", 
     electricity: 4.5, gas: 12.3, energySource: "CarbonSavingsDaily" }]);
   expect(aggregateCalendarTrend(days, "seasonal-weekly", "2026-12-01", "2027-02-28")
     .some((point) => Number.isFinite(point.gas))).toBe(true);
+});
+
+test("day view is a 24-hour average, with daily energy clearly marked when hourly data is missing", () => {
+  const hourly = Array.from({ length: 168 }, (_, slot) => ({
+    slot, hour: slot % 24, internalTemp: 18 + slot % 24 / 24,
+  }));
+  const filled = fillDailyEnergyMean(hourly, [
+    { date: "2026-12-17", electricity: 4, gas: 12 },
+    { date: "2026-12-18", electricity: 6, gas: 24 },
+  ]);
+  const day = aggregateTypicalDay(filled);
+  expect(day).toHaveLength(24);
+  expect(day[0].hourLabel).toBe("00:00");
+  expect(day[23].hourLabel).toBe("23:00");
+  expect(day[0].electricity).toBeCloseTo(5 / 24);
+  expect(day[0].gas).toBeCloseTo(18 / 24);
+  expect(day[0].dailyMeanFallbackKeys).toEqual(["electricity", "gas"]);
+  expect(fillDailyEnergyMean([{ hour: 0, electricity: 0.4 }], [{ electricity: 24 }])[0].electricity).toBe(0.4);
 });
 
 test("energy has the same band for equivalent hourly and daily values", () => {

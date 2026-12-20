@@ -1078,6 +1078,23 @@ export const fillHistoricalHealthTrend = (hourlyRows = [], dailyRows = []) => {
   });
 };
 
+export const fillDailyEnergyMean = (hourlyRows = [], dailyRows = []) => {
+  if (!hourlyRows.length || !dailyRows.length) return hourlyRows;
+  const missingKeys = ["electricity", "gas"].filter((key) =>
+    !hourlyRows.some((row) => Number.isFinite(row[key])));
+  if (!missingKeys.length) return hourlyRows;
+  const means = Object.fromEntries(missingKeys.map((key) => {
+    const values = dailyRows.map((row) => row[key]).filter(Number.isFinite);
+    return [key, values.length ? values.reduce((sum, value) => sum + value, 0) / values.length / 24 : null];
+  }));
+  return hourlyRows.map((row) => ({ ...row,
+    ...Object.fromEntries(missingKeys.filter((key) => Number.isFinite(means[key]))
+      .map((key) => [key, means[key]])),
+    dailyMeanFallbackKeys: [...new Set([...(row.dailyMeanFallbackKeys || []),
+      ...missingKeys.filter((key) => Number.isFinite(means[key]))])],
+  }));
+};
+
 const preserveTrendEnergy = (incoming, previous) => {
   if (!Array.isArray(incoming)) return previous;
   return incoming.map((point, index) => {
@@ -6771,7 +6788,8 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
     : selectedTrendSeason === activeSeasonInfo.name
     ? weeklyTrendData
     : [];
-  const selectedSeasonTrendData = fillHistoricalHealthTrend(archivedSeasonTrendData, datedTrendRows);
+  const selectedSeasonTrendData = fillDailyEnergyMean(
+    fillHistoricalHealthTrend(archivedSeasonTrendData, datedTrendRows), datedTrendRows);
   useEffect(() => {
     if (!isActive || (trendPeriod === "week" && selectedTrendSeason === activeSeasonInfo.name)) return;
     const season = dateTrendSeason;
@@ -6893,17 +6911,15 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
   }, [isActive, trendPeriod, dataSourceBuildingId, yearKey]);
   const yearRows = mergeYearTrendSources(yearTrendDays[yearKey], seasonalTrendRecords, yearDates);
   const calendarOverview = trendPeriod === "month" || trendPeriod === "year";
-  const energyCalendarTrend = useEnergyCalendarTrend(trendMetricGroupKey, datedTrendRows);
+  const energyCalendarTrend = useEnergyCalendarTrend(trendMetricGroupKey, datedTrendRows) &&
+    trendPeriod === "week";
   const chartTrendData = trendPeriod === "year"
     ? aggregateYearTrend(yearRows, activeSeasonInfo)
-    : energyCalendarTrend && trendPeriod === "day"
-    ? datedTrendRows.filter((row) => row.date < new Date().toISOString().slice(0, 10))
-      .map((row, slot) => ({ ...row, slot, label: row.date }))
-    : energyCalendarTrend && trendPeriod === "week"
+    : trendPeriod === "day" ? aggregateTypicalDay(selectedSeasonTrendData)
+    : energyCalendarTrend
     ? aggregateCalendarTrend(datedTrendRows, "seasonal-weekly",
       selectedSeasonRecord?.startDate, selectedSeasonRecord?.endDate)
     : trendPeriod === "week" ? selectedSeasonTrendData
-    : trendPeriod === "day" ? aggregateTypicalDay(selectedSeasonTrendData)
     : aggregateCalendarTrend(datedTrendRows, "seasonal-weekly",
       selectedSeasonRecord?.startDate, selectedSeasonRecord?.endDate);
   const yearStartMs = Date.parse(`${chartTrendData[0]?.date || yearDates.startDate}T00:00:00.000Z`);
