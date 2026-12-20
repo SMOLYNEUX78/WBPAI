@@ -7396,6 +7396,32 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
       .filter(Boolean)
       .join(" ");
   };
+  const temperatureRangePath = (data, ranges, metric) => {
+    const segments = [];
+    let current = [];
+    data.forEach((point, index) => {
+      const low = point[`${metric.key}Min`];
+      const high = point[`${metric.key}Max`];
+      const lowScore = trendHealthScore(metric, low, point);
+      const highScore = trendHealthScore(metric, high, point);
+      if (!Number.isFinite(lowScore) || !Number.isFinite(highScore)) {
+        if (current.length) segments.push(current);
+        current = [];
+        return;
+      }
+      const x = chartPadding.left + (data.length > 1
+        ? index / (data.length - 1) * plotWidth : plotWidth / 2);
+      current.push({ x, lowY: trendY(ranges[metric.key], lowScore),
+        highY: trendY(ranges[metric.key], highScore) });
+    });
+    if (current.length) segments.push(current);
+    return segments.filter((segment) => segment.length > 1).map((segment) => [
+      `M ${segment[0].x.toFixed(1)} ${segment[0].highY.toFixed(1)}`,
+      ...segment.slice(1).map((point) => `L ${point.x.toFixed(1)} ${point.highY.toFixed(1)}`),
+      ...segment.slice().reverse().map((point) => `L ${point.x.toFixed(1)} ${point.lowY.toFixed(1)}`),
+      "Z",
+    ].join(" ")).join(" ");
+  };
   const averageMetricValue = (data, metric) => {
     const meanValue = averageCalendarMetric(data, metric.key);
     return !calendarOverview && !energyCalendarTrend && Number.isFinite(meanValue) && Number.isFinite(metric.summaryMultiplier)
@@ -8021,15 +8047,16 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
                       );
                     })}
                   {plottedTrendMetrics.map((metric) => <g key={metric.key}>
-                    {((comfortTemperatureAxis && trendPeriod === "month") ||
-                      (trendPeriod === "day" && ["internalTemp", "externalTemp"].includes(metric.key)))
-                      ? chartTrendData.map((point, index) => {
+                    {trendPeriod === "day" && ["internalTemp", "externalTemp"].includes(metric.key)
+                      ? <path d={temperatureRangePath(chartTrendData, metricRanges, metric)}
+                          fill={metric.color} opacity="0.2" /> : null}
+                    {comfortTemperatureAxis && trendPeriod === "month" ? chartTrendData.map((point, index) => {
                       const min = point[`${metric.key}Min`];
                       const max = point[`${metric.key}Max`];
                       if (!Number.isFinite(min) || !Number.isFinite(max)) return null;
                       const x = chartPadding.left + (chartTrendData.length > 1
                         ? index / (chartTrendData.length - 1) * plotWidth : plotWidth / 2);
-                      return <line key={`${metric.key}-range-${point.date || point.slot}`} x1={x} x2={x}
+                      return <line key={`${metric.key}-range-${point.date}`} x1={x} x2={x}
                         y1={trendY(metricRanges[metric.key], trendHealthScore(metric, min))}
                         y2={trendY(metricRanges[metric.key], trendHealthScore(metric, max))}
                         stroke={metric.color} strokeWidth="5" opacity="0.3" />;
@@ -8190,12 +8217,17 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
                 })}
               </div>
               {trendPeriod === "day" && (typicalIndoorRange || typicalOutdoorRange) ? (
-                <p className="text-xs text-gray-600">
-                  Average-day temperature low–high:
-                  {typicalIndoorRange ? ` inside ${formatMeasurement(typicalIndoorRange.low)}–${formatMeasurement(typicalIndoorRange.high)} deg C` : ""}
-                  {typicalOutdoorRange ? ` · outside ${formatMeasurement(typicalOutdoorRange.low)}–${formatMeasurement(typicalOutdoorRange.high)} deg C` : ""}.
-                  The fine vertical marks show the spread between weekday hourly averages.
-                </p>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600">
+                  <span>Shaded range of weekday hourly averages:</span>
+                  {typicalIndoorRange ? <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 bg-orange-700 opacity-40" />
+                    Inside {formatMeasurement(typicalIndoorRange.low)}–{formatMeasurement(typicalIndoorRange.high)} deg C
+                  </span> : null}
+                  {typicalOutdoorRange ? <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 bg-indigo-700 opacity-40" />
+                    Outside {formatMeasurement(typicalOutdoorRange.low)}–{formatMeasurement(typicalOutdoorRange.high)} deg C
+                  </span> : null}
+                </div>
               ) : null}
               {(selectedTrendMetricGroupKey === "all" || selectedTrendGroupKeys.includes("energy")) &&
                 activeTrendMetricKeys.some((key) => key === "electricity" || key === "gas") ? (
