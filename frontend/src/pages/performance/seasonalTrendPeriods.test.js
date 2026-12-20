@@ -1,4 +1,4 @@
-import { aggregateCalendarTrend, aggregateYearTrend, averageCalendarMetric, comfortTemperatureDomain, aggregateTypicalDay, energyUsagePosition, fillHistoricalHealthTrend, mergeSeasonalEnergyDays, mergeYearTrendSources, selectSeasonTrendRecord, toggleTrendGroupSelection, useEnergyCalendarTrend, yearEnergyReferenceHourly, yearTrendDates } from "./BuildingDashboard";
+import { aggregateCalendarTrend, aggregateYearTrend, averageCalendarMetric, comfortTemperatureDomain, aggregateTypicalDay, energyUsagePosition, fillHistoricalHealthTrend, isFullPictureTrendSelection, mergeSeasonalEnergyDays, mergeYearTrendSources, selectSeasonTrendRecord, toggleTrendGroupSelection, useEnergyCalendarTrend, yearEnergyReferenceHourly, yearTrendDates } from "./BuildingDashboard";
 
 test("year view keeps archived health without importing seasonal energy", () => {
   const dates = { startDate: "2026-01-01", endDate: "2026-12-31" };
@@ -30,6 +30,13 @@ test("combined trend groups retain the Full Picture time basis", () => {
   expect(useEnergyCalendarTrend("energy+comfort", days)).toBe(false);
   expect(useEnergyCalendarTrend("energy+comfort+health", days)).toBe(false);
   expect(useEnergyCalendarTrend("all", days)).toBe(false);
+});
+
+test("selecting every group uses the live Full Picture metrics", () => {
+  const allGroups = toggleTrendGroupSelection("energy+comfort", "health");
+  expect(allGroups).toBe("energy+comfort+health");
+  expect(isFullPictureTrendSelection(allGroups)).toBe(true);
+  expect(isFullPictureTrendSelection("energy+comfort")).toBe(false);
 });
 
 test("year view spans calendar weeks with measured averages and gaps", () => {

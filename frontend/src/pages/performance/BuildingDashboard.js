@@ -1267,6 +1267,9 @@ export const toggleTrendGroupSelection = (current, group) => {
   return next.length ? next.join("+") : "all";
 };
 
+export const isFullPictureTrendSelection = (groupKey) =>
+  groupKey === "all" || groupKey === "energy+comfort+health";
+
 export const useEnergyCalendarTrend = (groupKey, dailyRows) =>
   groupKey === "energy" && dailyRows.some((row) =>
     Number.isFinite(row.electricity) || Number.isFinite(row.gas));
@@ -7035,7 +7038,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
   const selectTrendMetricGroup = (groupKey) => {
     const nextSelection = toggleTrendGroupSelection(trendMetricGroupKey, groupKey);
     setTrendMetricGroupKey(nextSelection);
-    if (nextSelection === "all") {
+    if (isFullPictureTrendSelection(nextSelection)) {
       setSelectedTrendMetricKeys([]);
       setSelectedHealthTrendArea("all");
       return;
