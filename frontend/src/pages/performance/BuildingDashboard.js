@@ -1267,6 +1267,10 @@ export const toggleTrendGroupSelection = (current, group) => {
   return next.length ? next.join("+") : "all";
 };
 
+export const useEnergyCalendarTrend = (groupKey, dailyRows) =>
+  groupKey === "energy" && dailyRows.some((row) =>
+    Number.isFinite(row.electricity) || Number.isFinite(row.gas));
+
 export const aggregateYearTrend = (rows, season) => {
   const { startDate, endDate } = yearTrendDates(season);
   const measured = new Map(aggregateCalendarTrend(rows, "weekly", startDate, endDate)
@@ -6886,8 +6890,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
   }, [isActive, trendPeriod, dataSourceBuildingId, yearKey]);
   const yearRows = mergeYearTrendSources(yearTrendDays[yearKey], seasonalTrendRecords, yearDates);
   const calendarOverview = trendPeriod === "month" || trendPeriod === "year";
-  const energyCalendarTrend = trendMetricGroupKey.split("+").includes("energy") &&
-    datedTrendRows.some((row) => Number.isFinite(row.electricity) || Number.isFinite(row.gas));
+  const energyCalendarTrend = useEnergyCalendarTrend(trendMetricGroupKey, datedTrendRows);
   const chartTrendData = trendPeriod === "year"
     ? aggregateYearTrend(yearRows, activeSeasonInfo)
     : energyCalendarTrend && trendPeriod === "day"
