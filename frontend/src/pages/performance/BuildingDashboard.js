@@ -1023,29 +1023,6 @@ export const aggregateTypicalDay = (weeklyRows = []) => {
   });
 };
 
-export const aggregateTypicalWeek = (dailyRows = []) => {
-  const labels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-  return labels.map((label, slot) => {
-    const rows = dailyRows.filter((row) => {
-      const date = Date.parse(`${row.date}T00:00:00.000Z`);
-      return Number.isFinite(date) && (new Date(date).getUTCDay() + 6) % 7 === slot;
-    });
-    const point = { slot, dayIndex: slot, dayLabel: label, label,
-      dayCount: rows.length, metricDayCounts: {} };
-    DATED_TREND_KEYS.forEach((key) => {
-      const values = rows.map((row) => row[key]).filter(Number.isFinite);
-      point.metricDayCounts[key] = values.length;
-      point[key] = values.length
-        ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
-    });
-    const paired = rows.filter((row) => Number.isFinite(row.internalTemp) && Number.isFinite(row.externalTemp));
-    point.metricDayCounts.warmthBuffer = paired.length;
-    point.warmthBuffer = paired.length
-      ? paired.reduce((sum, row) => sum + row.internalTemp - row.externalTemp, 0) / paired.length : null;
-    return point;
-  });
-};
-
 export const averageCalendarMetric = (points, key) => {
   const measured = points.filter((point) => Number.isFinite(point[key]));
   const totalDays = measured.reduce((sum, point) => sum + (point.metricDayCounts?.[key] || 0), 0);
@@ -5004,6 +4981,29 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
       );
 
       const fetchEnergyIntervalRows = async () => {
+        if (dataSourceBuildingId === "home" && homePassportDatabaseId) {
+          const propertyRows = [];
+          for (let page = 0; page < 12; page += 1) {
+            const { data, error } = await supabase.from("WBPBuildingEnergyMeasurements")
+              .select("observed_at, fuel_type, usage_kwh")
+              .eq("building_record_id", homePassportDatabaseId)
+              .eq("reading_type", "interval")
+              .not("usage_kwh", "is", null)
+              .gte("observed_at", trendWindowStart.toISOString())
+              .lte("observed_at", trendWindowEnd.toISOString())
+              .order("observed_at", { ascending: true })
+              .range(page * 1000, (page + 1) * 1000 - 1);
+            if (error) {
+              console.warn("Property trend energy unavailable:", error.message);
+              break;
+            }
+            propertyRows.push(...(data || []));
+            if (!data || data.length < 1000) break;
+          }
+          if (propertyRows.length) return propertyRows.map((row) => ({
+            timestamp: row.observed_at, fuel_type: row.fuel_type, usage_kwh: row.usage_kwh,
+          }));
+        }
         const rows = [];
         for (let page = 0; page < 12; page += 1) {
           const { data, error } = await supabase
@@ -5593,18 +5593,35 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
     const archive = readCachedSeasonalTrendArchive();
     const season = selectSeasonTrendRecord(archive, selectedTrendSeason, activeSeasonInfo);
     if (!season?.startDate || !season?.endDate) return;
-    if (season.data?.some((point) => Number.isFinite(point.electricity) || Number.isFinite(point.gas))) return;
+    if (["electricity", "gas"].every((key) => season.data?.some((point) => Number.isFinite(point[key])))) return;
 
     let cancelled = false;
     const loadEnergy = async () => {
       try {
         const rows = [];
         const end = new Date(Math.min(Date.now(), new Date(`${season.endDate}T23:59:59.999Z`).getTime()));
-        for (let page = 0; page < 12; page += 1) {
+        if (homePassportDatabaseId) {
+          for (let page = 0; page < 12; page += 1) {
+            const { data, error } = await supabase.from("WBPBuildingEnergyMeasurements")
+              .select("observed_at, fuel_type, usage_kwh")
+              .eq("building_record_id", homePassportDatabaseId)
+              .eq("reading_type", "interval")
+              .not("usage_kwh", "is", null)
+              .gte("observed_at", `${season.startDate}T00:00:00.000Z`)
+              .lte("observed_at", end.toISOString())
+              .order("observed_at", { ascending: true })
+              .range(page * 1000, (page + 1) * 1000 - 1);
+            if (error) throw error;
+            rows.push(...(data || []).map((row) => ({
+              timestamp: row.observed_at, fuel_type: row.fuel_type, usage_kwh: row.usage_kwh,
+            })));
+            if (!data || data.length < 1000) break;
+          }
+        }
+        if (!rows.length) for (let page = 0; page < 12; page += 1) {
           const { data, error } = await supabase.from("EnergyReadings")
             .select("timestamp, fuel_type, usage_kwh")
-            .eq("building_id", dataSourceBuildingId)
-            .eq("reading_type", "interval_30m")
+            .eq("building_id", dataSourceBuildingId).eq("reading_type", "interval_30m")
             .not("usage_kwh", "is", null)
             .gte("timestamp", `${season.startDate}T00:00:00.000Z`)
             .lte("timestamp", end.toISOString())
@@ -6934,11 +6951,11 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
   }, [isActive, trendPeriod, dataSourceBuildingId, yearKey]);
   const yearRows = mergeYearTrendSources(yearTrendDays[yearKey], seasonalTrendRecords, yearDates);
   const calendarOverview = trendPeriod === "month" || trendPeriod === "year";
-  const energyCalendarTrend = trendPeriod === "week";
+  const energyCalendarTrend = false;
   const chartTrendData = trendPeriod === "year"
     ? aggregateYearTrend(yearRows, activeSeasonInfo)
     : trendPeriod === "day" ? aggregateTypicalDay(selectedSeasonTrendData)
-    : trendPeriod === "week" ? aggregateTypicalWeek(datedTrendRows)
+    : trendPeriod === "week" ? selectedSeasonTrendData
     : aggregateCalendarTrend(datedTrendRows, "seasonal-weekly",
       selectedSeasonRecord?.startDate, selectedSeasonRecord?.endDate);
   const yearStartMs = Date.parse(`${chartTrendData[0]?.date || yearDates.startDate}T00:00:00.000Z`);
@@ -7917,10 +7934,12 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
                           {new Date(`${date}T00:00:00.000Z`).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })}
                         </text>
                       </g>;
-                    }) : trendPeriod === "week" ? chartTrendData.map((point) => {
-                      const x = chartPadding.left + point.slot / 6 * plotWidth;
-                      return <text key={`weekday-${point.dayLabel}`} x={x} y={chartHeight - 16}
-                        textAnchor="middle" fontSize="11" fill="#4b5563">{point.dayLabel}</text>;
+                    }) : trendPeriod === "week" ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(
+                    (dayLabel, dayIndex) => {
+                      const midpointSlot = dayIndex * 24 + 11.5;
+                      const x = chartPadding.left + (midpointSlot / (chartTrendData.length - 1)) * plotWidth;
+                      return <text key={dayLabel} x={x} y={chartHeight - 14}
+                        textAnchor="middle" fontSize="11" fill="#4b5563">{dayLabel}</text>;
                     }) : trendPeriod === "month" ? chartTrendData.map((point, index) => {
                     const x = chartPadding.left +
                       (chartTrendData.length > 1 ? index / (chartTrendData.length - 1) * plotWidth : plotWidth / 2);
@@ -8205,7 +8224,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
           ) : (
             <div className="rounded border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600">
               {trendPeriod === "week"
-                ? "The typical week will appear once this season has daily readings."
+                ? "The typical weekly pattern will appear once this season has hourly readings."
                 : trendPeriod === "day"
                 ? "No hourly seasonal readings are available yet."
                 : "No dated readings are available for this season yet."}

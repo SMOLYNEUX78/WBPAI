@@ -1,4 +1,4 @@
-import { aggregateCalendarTrend, aggregateTypicalWeek, aggregateYearTrend, averageCalendarMetric, comfortTemperatureDomain, aggregateTypicalDay, energyUsagePosition, fillDailyEnergyMean, fillHistoricalHealthTrend, isFullPictureTrendSelection, mergeSeasonalEnergyDays, mergeYearTrendSources, selectSeasonTrendRecord, toggleTrendGroupSelection, useEnergyCalendarTrend, yearEnergyReferenceHourly, yearTrendDates } from "./BuildingDashboard";
+import { aggregateCalendarTrend, aggregateYearTrend, averageCalendarMetric, comfortTemperatureDomain, aggregateTypicalDay, energyUsagePosition, fillDailyEnergyMean, fillHistoricalHealthTrend, isFullPictureTrendSelection, mergeSeasonalEnergyDays, mergeYearTrendSources, selectSeasonTrendRecord, toggleTrendGroupSelection, useEnergyCalendarTrend, yearEnergyReferenceHourly, yearTrendDates } from "./BuildingDashboard";
 
 test("year view keeps archived health without importing seasonal energy", () => {
   const dates = { startDate: "2026-01-01", endDate: "2026-12-31" };
@@ -97,20 +97,6 @@ test("day view is a 24-hour average, with daily energy clearly marked when hourl
   expect(day[0].gas).toBeCloseTo(18 / 24);
   expect(day[0].dailyMeanFallbackKeys).toEqual(["electricity", "gas"]);
   expect(fillDailyEnergyMean([{ hour: 0, electricity: 0.4 }], [{ electricity: 24 }])[0].electricity).toBe(0.4);
-});
-
-test("week view averages each weekday rather than repeating the month timeline", () => {
-  const week = aggregateTypicalWeek([
-    { date: "2026-12-07", electricity: 4, gas: 12, internalTemp: 18, externalTemp: 5 },
-    { date: "2026-12-14", electricity: 6, gas: 16, internalTemp: 20, externalTemp: 6 },
-    { date: "2026-12-08", electricity: 3, gas: 10, internalTemp: 19, externalTemp: 4 },
-  ]);
-  expect(week).toHaveLength(7);
-  expect(week[0]).toMatchObject({ dayLabel: "Mon", electricity: 5, gas: 14,
-    internalTemp: 19, externalTemp: 5.5, warmthBuffer: 13.5 });
-  expect(week[1]).toMatchObject({ dayLabel: "Tue", electricity: 3, gas: 10 });
-  expect(week[2].electricity).toBeNull();
-  expect(week[6].dayLabel).toBe("Sun");
 });
 
 test("energy has the same band for equivalent hourly and daily values", () => {
