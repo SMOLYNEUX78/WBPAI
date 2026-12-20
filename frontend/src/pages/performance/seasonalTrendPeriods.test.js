@@ -1,4 +1,4 @@
-import { aggregateCalendarTrend, aggregateYearTrend, averageCalendarMetric, comfortTemperatureDomain, aggregateTypicalDay, energyUsagePosition, fillDailyEnergyMean, fillHistoricalHealthTrend, isFullPictureTrendSelection, mergeSeasonalEnergyDays, mergeYearTrendSources, selectSeasonTrendRecord, toggleTrendGroupSelection, useEnergyCalendarTrend, yearEnergyReferenceHourly, yearTrendDates } from "./BuildingDashboard";
+import { aggregateCalendarTrend, aggregateYearTrend, averageCalendarMetric, comfortTemperatureDomain, aggregateTypicalDay, energyUsagePosition, fillDailyEnergyMean, fillHistoricalHealthTrend, isFullPictureTrendSelection, mergeSeasonalEnergyDays, mergeYearTrendSources, selectSeasonTrendRecord, toggleTrendGroupSelection, typicalDailyTemperatureHighLow, useEnergyCalendarTrend, yearEnergyReferenceHourly, yearTrendDates } from "./BuildingDashboard";
 
 test("year view keeps archived health without importing seasonal energy", () => {
   const dates = { startDate: "2026-01-01", endDate: "2026-12-31" };
@@ -133,6 +133,23 @@ test("typical day averages matching hours across the available week and retains 
   expect(points[14]).toMatchObject({ electricity: 0.8, internalTemp: 24,
     externalTemp: 33, warmthBuffer: -9, upstairsHumidity: 50 });
   expect(points[13].electricity).toBeNull();
+});
+
+test("typical day shows hourly temperature spread and average daily highs and lows", () => {
+  const weekly = [
+    { dayIndex: 0, hour: 0, internalTemp: 16, externalTemp: 4 },
+    { dayIndex: 0, hour: 12, internalTemp: 20, externalTemp: 9 },
+    { dayIndex: 1, hour: 0, internalTemp: 18, externalTemp: 2 },
+    { dayIndex: 1, hour: 12, internalTemp: 22, externalTemp: 8 },
+  ];
+  const day = aggregateTypicalDay(weekly);
+  expect(day[0]).toMatchObject({ internalTemp: 17, internalTempMin: 16,
+    internalTempMax: 18, externalTemp: 3, externalTempMin: 2, externalTempMax: 4 });
+  expect(day[12]).toMatchObject({ internalTemp: 21, internalTempMin: 20, internalTempMax: 22 });
+  expect(typicalDailyTemperatureHighLow(weekly, "internalTemp"))
+    .toEqual({ low: 17, high: 21, days: 2 });
+  expect(typicalDailyTemperatureHighLow(weekly, "externalTemp"))
+    .toEqual({ low: 3, high: 8.5, days: 2 });
 });
 
 test("weekly view groups measured days by Monday without filling a missing week", () => {

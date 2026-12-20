@@ -1013,6 +1013,10 @@ export const aggregateTypicalDay = (weeklyRows = []) => {
       const values = rows.map((row) => row[key]).filter(Number.isFinite);
       point.metricDayCounts[key] = values.length;
       point[key] = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+      if (key === "internalTemp" || key === "externalTemp") {
+        point[`${key}Min`] = values.length ? Math.min(...values) : null;
+        point[`${key}Max`] = values.length ? Math.max(...values) : null;
+      }
     });
     const peaks = rows.map((row) => row.externalTempPeak).filter(Number.isFinite);
     point.externalTempPeak = peaks.length ? Math.max(...peaks) : null;
@@ -1021,6 +1025,20 @@ export const aggregateTypicalDay = (weeklyRows = []) => {
     }
     return point;
   });
+};
+
+export const typicalDailyTemperatureHighLow = (weeklyRows = [], key) => {
+  const dailyRanges = Array.from({ length: 7 }, (_, dayIndex) =>
+    weeklyRows.filter((row) => row.dayIndex === dayIndex)
+      .map((row) => row[key]).filter(Number.isFinite))
+    .filter((values) => values.length)
+    .map((values) => ({ low: Math.min(...values), high: Math.max(...values) }));
+  if (!dailyRanges.length) return null;
+  return {
+    low: dailyRanges.reduce((sum, range) => sum + range.low, 0) / dailyRanges.length,
+    high: dailyRanges.reduce((sum, range) => sum + range.high, 0) / dailyRanges.length,
+    days: dailyRanges.length,
+  };
 };
 
 export const averageCalendarMetric = (points, key) => {
@@ -6958,6 +6976,10 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
     : trendPeriod === "week" ? selectedSeasonTrendData
     : aggregateCalendarTrend(datedTrendRows, "seasonal-weekly",
       selectedSeasonRecord?.startDate, selectedSeasonRecord?.endDate);
+  const typicalIndoorRange = trendPeriod === "day"
+    ? typicalDailyTemperatureHighLow(selectedSeasonTrendData, "internalTemp") : null;
+  const typicalOutdoorRange = trendPeriod === "day"
+    ? typicalDailyTemperatureHighLow(selectedSeasonTrendData, "externalTemp") : null;
   const yearStartMs = Date.parse(`${chartTrendData[0]?.date || yearDates.startDate}T00:00:00.000Z`);
   const yearWeekCount = Math.max(1, chartTrendData.length - 1);
   const yearMonthSlot = (month) =>
@@ -7999,13 +8021,15 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
                       );
                     })}
                   {plottedTrendMetrics.map((metric) => <g key={metric.key}>
-                    {comfortTemperatureAxis && trendPeriod === "month" ? chartTrendData.map((point, index) => {
+                    {((comfortTemperatureAxis && trendPeriod === "month") ||
+                      (trendPeriod === "day" && ["internalTemp", "externalTemp"].includes(metric.key)))
+                      ? chartTrendData.map((point, index) => {
                       const min = point[`${metric.key}Min`];
                       const max = point[`${metric.key}Max`];
                       if (!Number.isFinite(min) || !Number.isFinite(max)) return null;
                       const x = chartPadding.left + (chartTrendData.length > 1
                         ? index / (chartTrendData.length - 1) * plotWidth : plotWidth / 2);
-                      return <line key={`${metric.key}-range-${point.date}`} x1={x} x2={x}
+                      return <line key={`${metric.key}-range-${point.date || point.slot}`} x1={x} x2={x}
                         y1={trendY(metricRanges[metric.key], trendHealthScore(metric, min))}
                         y2={trendY(metricRanges[metric.key], trendHealthScore(metric, max))}
                         stroke={metric.color} strokeWidth="5" opacity="0.3" />;
@@ -8165,6 +8189,14 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
                   );
                 })}
               </div>
+              {trendPeriod === "day" && (typicalIndoorRange || typicalOutdoorRange) ? (
+                <p className="text-xs text-gray-600">
+                  Average-day temperature low–high:
+                  {typicalIndoorRange ? ` inside ${formatMeasurement(typicalIndoorRange.low)}–${formatMeasurement(typicalIndoorRange.high)} deg C` : ""}
+                  {typicalOutdoorRange ? ` · outside ${formatMeasurement(typicalOutdoorRange.low)}–${formatMeasurement(typicalOutdoorRange.high)} deg C` : ""}.
+                  The fine vertical marks show the spread between weekday hourly averages.
+                </p>
+              ) : null}
               {(selectedTrendMetricGroupKey === "all" || selectedTrendGroupKeys.includes("energy")) &&
                 activeTrendMetricKeys.some((key) => key === "electricity" || key === "gas") ? (
                 <p className="text-xs text-gray-600">
