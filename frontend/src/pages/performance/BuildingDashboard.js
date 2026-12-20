@@ -1023,6 +1023,29 @@ export const aggregateTypicalDay = (weeklyRows = []) => {
   });
 };
 
+export const aggregateTypicalWeek = (dailyRows = []) => {
+  const labels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  return labels.map((label, slot) => {
+    const rows = dailyRows.filter((row) => {
+      const date = Date.parse(`${row.date}T00:00:00.000Z`);
+      return Number.isFinite(date) && (new Date(date).getUTCDay() + 6) % 7 === slot;
+    });
+    const point = { slot, dayIndex: slot, dayLabel: label, label,
+      dayCount: rows.length, metricDayCounts: {} };
+    DATED_TREND_KEYS.forEach((key) => {
+      const values = rows.map((row) => row[key]).filter(Number.isFinite);
+      point.metricDayCounts[key] = values.length;
+      point[key] = values.length
+        ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+    });
+    const paired = rows.filter((row) => Number.isFinite(row.internalTemp) && Number.isFinite(row.externalTemp));
+    point.metricDayCounts.warmthBuffer = paired.length;
+    point.warmthBuffer = paired.length
+      ? paired.reduce((sum, row) => sum + row.internalTemp - row.externalTemp, 0) / paired.length : null;
+    return point;
+  });
+};
+
 export const averageCalendarMetric = (points, key) => {
   const measured = points.filter((point) => Number.isFinite(point[key]));
   const totalDays = measured.reduce((sum, point) => sum + (point.metricDayCounts?.[key] || 0), 0);
@@ -6791,7 +6814,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
   const selectedSeasonTrendData = fillDailyEnergyMean(
     fillHistoricalHealthTrend(archivedSeasonTrendData, datedTrendRows), datedTrendRows);
   useEffect(() => {
-    if (!isActive || (trendPeriod === "week" && selectedTrendSeason === activeSeasonInfo.name)) return;
+    if (!isActive) return;
     const season = dateTrendSeason;
     if (!season?.startDate || !season?.endDate) return;
     const key = `${dataSourceBuildingId}:${season.key}`;
@@ -6911,15 +6934,11 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
   }, [isActive, trendPeriod, dataSourceBuildingId, yearKey]);
   const yearRows = mergeYearTrendSources(yearTrendDays[yearKey], seasonalTrendRecords, yearDates);
   const calendarOverview = trendPeriod === "month" || trendPeriod === "year";
-  const energyCalendarTrend = useEnergyCalendarTrend(trendMetricGroupKey, datedTrendRows) &&
-    trendPeriod === "week";
+  const energyCalendarTrend = trendPeriod === "week";
   const chartTrendData = trendPeriod === "year"
     ? aggregateYearTrend(yearRows, activeSeasonInfo)
     : trendPeriod === "day" ? aggregateTypicalDay(selectedSeasonTrendData)
-    : energyCalendarTrend
-    ? aggregateCalendarTrend(datedTrendRows, "seasonal-weekly",
-      selectedSeasonRecord?.startDate, selectedSeasonRecord?.endDate)
-    : trendPeriod === "week" ? selectedSeasonTrendData
+    : trendPeriod === "week" ? aggregateTypicalWeek(datedTrendRows)
     : aggregateCalendarTrend(datedTrendRows, "seasonal-weekly",
       selectedSeasonRecord?.startDate, selectedSeasonRecord?.endDate);
   const yearStartMs = Date.parse(`${chartTrendData[0]?.date || yearDates.startDate}T00:00:00.000Z`);
@@ -7898,37 +7917,11 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
                           {new Date(`${date}T00:00:00.000Z`).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })}
                         </text>
                       </g>;
-                    }) : energyCalendarTrend ? chartTrendData
-                    .filter((_, index) => index % Math.max(1, Math.ceil(chartTrendData.length / 8)) === 0)
-                    .map((point) => {
-                      const x = chartPadding.left + (chartTrendData.length > 1
-                        ? point.slot / (chartTrendData.length - 1) * plotWidth : plotWidth / 2);
-                      return <text key={`energy-date-${point.date}`} x={x} y={chartHeight - 16}
-                        textAnchor="middle" fontSize="10" fill="#4b5563">
-                        {new Date(`${point.date}T00:00:00.000Z`).toLocaleDateString("en-GB",
-                          { day: "numeric", month: "short", timeZone: "UTC" })}
-                      </text>;
-                    }) : trendPeriod === "week" ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(
-                    (dayLabel, dayIndex) => {
-                      const midpointSlot = dayIndex * 24 + 11.5;
-                      const x =
-                        chartPadding.left +
-                         (midpointSlot / (chartTrendData.length - 1)) *
-                          plotWidth;
-                      return (
-                        <text
-                          key={dayLabel}
-                          x={x}
-                          y={chartHeight - 14}
-                          textAnchor="middle"
-                          fontSize="11"
-                          fill="#4b5563"
-                        >
-                          {dayLabel}
-                        </text>
-                      );
-                    }
-                  ) : trendPeriod === "month" ? chartTrendData.map((point, index) => {
+                    }) : trendPeriod === "week" ? chartTrendData.map((point) => {
+                      const x = chartPadding.left + point.slot / 6 * plotWidth;
+                      return <text key={`weekday-${point.dayLabel}`} x={x} y={chartHeight - 16}
+                        textAnchor="middle" fontSize="11" fill="#4b5563">{point.dayLabel}</text>;
+                    }) : trendPeriod === "month" ? chartTrendData.map((point, index) => {
                     const x = chartPadding.left +
                       (chartTrendData.length > 1 ? index / (chartTrendData.length - 1) * plotWidth : plotWidth / 2);
                     return <g key={`period-${point.date}`}>
@@ -8212,7 +8205,7 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
           ) : (
             <div className="rounded border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600">
               {trendPeriod === "week"
-                ? "The typical weekly pattern will appear once this season has hourly readings."
+                ? "The typical week will appear once this season has daily readings."
                 : trendPeriod === "day"
                 ? "No hourly seasonal readings are available yet."
                 : "No dated readings are available for this season yet."}
