@@ -24,12 +24,18 @@ test("trend groups can be combined and toggled independently", () => {
   expect(toggleTrendGroupSelection("energy+health", "all")).toBe("all");
 });
 
-test("combined trend groups retain the Full Picture time basis", () => {
-  const days = [{ date: "2026-06-01", electricity: 4, gas: 8 }];
+test("winter daily energy uses the same time basis in every metric group", () => {
+  const days = mergeSeasonalEnergyDays(
+    [{ date: "2026-12-17", internalTemp: 19 }],
+    [{ saving_date: "2026-12-17", baseline_electricity_kwh: 4, baseline_gas_kwh: 8 }],
+    "2026-12-18"
+  );
   expect(useEnergyCalendarTrend("energy", days)).toBe(true);
-  expect(useEnergyCalendarTrend("energy+comfort", days)).toBe(false);
-  expect(useEnergyCalendarTrend("energy+comfort+health", days)).toBe(false);
-  expect(useEnergyCalendarTrend("all", days)).toBe(false);
+  expect(useEnergyCalendarTrend("energy+comfort", days)).toBe(true);
+  expect(useEnergyCalendarTrend("energy+comfort+health", days)).toBe(true);
+  expect(useEnergyCalendarTrend("all", days)).toBe(true);
+  const week = aggregateCalendarTrend(days, "seasonal-weekly", "2026-12-01", "2027-02-28");
+  expect(week.find((point) => Number.isFinite(point.gas))).toMatchObject({ gas: 8, electricity: 4 });
 });
 
 test("selecting every group uses the live Full Picture metrics", () => {

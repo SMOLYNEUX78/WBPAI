@@ -1270,8 +1270,8 @@ export const toggleTrendGroupSelection = (current, group) => {
 export const isFullPictureTrendSelection = (groupKey) =>
   groupKey === "all" || groupKey === "energy+comfort+health";
 
-export const useEnergyCalendarTrend = (groupKey, dailyRows) =>
-  groupKey === "energy" && dailyRows.some((row) =>
+export const useEnergyCalendarTrend = (_groupKey, dailyRows) =>
+  dailyRows.some((row) =>
     Number.isFinite(row.electricity) || Number.isFinite(row.gas));
 
 export const aggregateYearTrend = (rows, season) => {
