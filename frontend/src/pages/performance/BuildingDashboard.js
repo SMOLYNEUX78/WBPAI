@@ -13,6 +13,7 @@ import { homeComfortSuggestion } from "./comfortSuggestions";
 import { enableHomePush, disableHomePush } from "./webPush";
 import { dailyGasFromIntervals, detectHeatingEvents, detectHeatingOnset, selectRecentGasDays } from "./heatingEvents";
 import { estimateHeatingOnlyHtc } from "./heatingHtc";
+import { compareGasSplits } from "./gasSplitComparison";
 import { recentProbableHeatingRun, shouldAskAboutHeating } from "./heatingPrompt";
 import { extractEnergyBillImage, extractEnergyBillPdf, normaliseBillReview } from "./energyBill";
 import RetrofitPlanner from "./RetrofitPlanner";
@@ -1946,8 +1947,53 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
   });
   const [mrvEvidence, setMrvEvidence] = useState(readCachedMrvEvidence);
   const [energySummary, setEnergySummary] = useState(readCachedEnergySummary);
+  const [gasSplitComparison, setGasSplitComparison] = useState(null);
+  const [gasSplitComparisonStatus, setGasSplitComparisonStatus] = useState("idle");
   const [heatingEvents, setHeatingEvents] = useState([]);
   const [heatingEventStatus, setHeatingEventStatus] = useState("loading");
+
+  useEffect(() => {
+    if (!isActive || dataSourceBuildingId !== "home" || !homePassportDatabaseId ||
+      !["performance", "report"].includes(occupyDetail)) return undefined;
+    let cancelled = false;
+    const load = async () => {
+      setGasSplitComparisonStatus("loading");
+      const now = new Date();
+      const baselineYear = now.getUTCMonth() >= 9 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
+      const recentFrom = new Date(now.getTime() - 15 * 86400000).toISOString();
+      const fetchRows = async (from, to, maxPages) => {
+        const rows = [];
+        for (let page = 0; page < maxPages; page += 1) {
+          const { data, error } = await supabase.from("WBPBuildingEnergyMeasurements")
+            .select("observed_at, usage_kwh")
+            .eq("building_record_id", homePassportDatabaseId)
+            .eq("fuel_type", "gas").eq("reading_type", "interval")
+            .gte("observed_at", from).lt("observed_at", to)
+            .order("observed_at", { ascending: true })
+            .range(page * 1000, page * 1000 + 999);
+          if (error) throw error;
+          rows.push(...(data || []));
+          if (!data || data.length < 1000) break;
+        }
+        return rows;
+      };
+      try {
+        const [baseline, recent] = await Promise.all([
+          fetchRows(`${baselineYear}-06-01T00:00:00Z`, `${baselineYear}-10-01T00:00:00Z`, 8),
+          fetchRows(recentFrom, now.toISOString(), 2),
+        ]);
+        if (cancelled) return;
+        setGasSplitComparison(compareGasSplits(baseline, recent));
+        setGasSplitComparisonStatus("ready");
+      } catch (error) {
+        if (cancelled) return;
+        console.warn("Gas split comparison unavailable:", error.message);
+        setGasSplitComparisonStatus("unavailable");
+      }
+    };
+    load();
+    return () => { cancelled = true; };
+  }, [isActive, dataSourceBuildingId, homePassportDatabaseId, occupyDetail]);
 
   const [performanceBreakdown, setPerformanceBreakdown] = useState(() => {
     const cachedPerformanceSummary = readCachedPerformanceSummary();
@@ -8639,6 +8685,39 @@ const BuildingDashboardPanel = ({ building, isActive = false, onLiveRedChange, o
                           ? `${formatNumber(gasHeatingDailyKwh)} kWh/day`
                           : "No Data"}
                       </p>
+                      {dataSourceBuildingId === "home" ? <div className="mt-2 border-t border-gray-200 pt-2">
+                        <strong>Gas split comparison</strong>
+                        {gasSplitComparisonStatus === "loading" ? <p>Comparing meter intervals...</p> : null}
+                        {gasSplitComparisonStatus === "unavailable" ? <p>Meter intervals unavailable for this comparison.</p> : null}
+                        {gasSplitComparisonStatus === "ready" && !gasSplitComparison?.reference ? <p>
+                          Waiting for complete readings: {gasSplitComparison?.baselineDays || 0}/14 pre-heating days,
+                          {" "}{gasSplitComparison?.recentDays || 0}/3 recent days.
+                        </p> : null}
+                        {gasSplitComparison?.reference && gasSplitComparisonStatus === "ready" ? <>
+                          <p className="text-gray-600">Same {gasSplitComparison.recentDays} complete days,
+                            {" "}{gasSplitComparison.from} to {gasSplitComparison.to};
+                            {" "}{formatNumber(gasSplitComparison.measuredDaily)} kWh/day metered.
+                          </p>
+                          <div className="mt-2 grid grid-cols-2 gap-x-4 border-y border-gray-200 py-2">
+                            <div>
+                              <strong>Current-style estimate</strong>
+                              <p>Heating {formatNumber(gasSplitComparison.current.heatingDaily)} kWh/day</p>
+                              <p>Hot water {formatNumber(gasSplitComparison.current.dhwDaily)} kWh/day</p>
+                              <p>Other {formatNumber(gasSplitComparison.current.otherDaily)} kWh/day</p>
+                            </div>
+                            <div>
+                              <strong>Pre-heating reference</strong>
+                              <p>Heating candidate {formatNumber(gasSplitComparison.reference.heatingDaily)} kWh/day</p>
+                              <p>Hot water / other baseline {formatNumber(gasSplitComparison.reference.nonHeatingDaily)} kWh/day</p>
+                              <p>Unclassified {formatNumber(gasSplitComparison.reference.unclassifiedDaily)} kWh/day</p>
+                            </div>
+                          </div>
+                          <p className="mt-1 text-gray-600">{gasSplitComparison.reference.overlapIntervals} half-hour intervals contained both
+                            baseline-pattern gas and a sustained extra run. Reference built from {gasSplitComparison.baselineDays}
+                            {" "}complete pre-heating days. The current-style figures are recalculated for these recent days,
+                            so they may differ from the longer-period dashboard figures above. Neither split is separately metered.</p>
+                        </> : null}
+                      </div> : null}
                       {Number.isFinite(gasUnregulatedDailyKwh) &&
                       gasUnregulatedDailyKwh > 0 ? (
                         <p>
